@@ -2,6 +2,33 @@
 
 Use a Linux VPS with SSH access, Docker Engine, a recent Docker Compose plugin, Bash, OpenSSL and curl. These commands assume Ubuntu or Debian with permission to run Docker. Allow at least 2 GB RAM for a small pilot, with additional headroom for builds and other sites. Capacity has not been load tested.
 
+## Recommended · one-time setup for automatic updates
+
+On a Debian or Ubuntu VPS with systemd, open the Hostinger browser terminal as root and run:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/HansTydecks/RoboFight/main/deploy/install.sh -o /root/robofight-install.sh && bash /root/robofight-install.sh
+```
+
+The installer asks once for a public support email. It installs Docker Engine and the Compose plugin if Docker is absent on a clean server. If another container runtime is already present or Compose is missing from an existing Docker installation, complete Docker setup first. It preserves existing sites. With ports 80 and 443 free it sets up Caddy for robo.tinfo.space. With an existing web server it starts in loopback mode. In that case follow the proxy instructions in section 3 once. DNS and firewall prerequisites in section 1 apply to both modes. Keep the teacher key private.
+
+This command grants code from the repository deployment privileges on this VPS. Restrict write access to main, review changes to deployment scripts and protect GitHub accounts with two-factor authentication. Use a dedicated VPS when possible. The public GitHub repository needs no server SSH key, webhook or personal access token. Making it private will stop this update mechanism.
+
+**After installation** push changes to main. Every three minutes a systemd timer checks GitHub Actions for the latest successful CI push on main. The VPS checks the exact commit against the upstream history, backs up the running database and deploys. A failed CI run never qualifies. A failed deployment attempts to rebuild the previous code without reverting the database. A failed automatic attempt has an hour of backoff for that same commit. The installer uses a managed checkout under /opt/robofight with a detached HEAD pinned to the tested revision. Do not edit tracked files there or use git pull in that directory.
+
+```bash
+cd /opt/robofight
+systemctl status robofight-update.timer --no-pager
+journalctl -u robofight-update.service -n 40 --no-pager
+cat .git/robofight-live
+docker compose ps
+grep '^ROBOFIGHT_TEACHER_KEY=' .env
+```
+
+Run `systemctl start robofight-update.service` to check immediately. To retry a failed release manually run `cd /opt/robofight && python3 deploy/update.py --retry`. To pause deployment use `systemctl disable --now robofight-update.timer`. Wait for any running update to finish before manual maintenance. Resume with `systemctl enable --now robofight-update.timer`. The timer does not sign in to a domain provider or modify an existing reverse proxy. Preserve .env, take regular off-site backups and monitor disk usage. The script takes a backup on each update without automatic expiration.
+
+**Skip the manual installation instructions below when using the installer.** Use sections 1 and 4 for network setup and verification, and the backup instructions in section 5 from /opt/robofight. Use the manual Git and archive update procedures only for unmanaged installations.
+
 ## 1. Check the VPS and DNS
 
 Find the IPv4 address under VPS in Hostinger hPanel. In your VPS terminal run the following.

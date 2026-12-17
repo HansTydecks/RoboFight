@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -24,9 +27,11 @@ jobs:
       - run: python RoboFight.pyz --help
       - name: Validate deployment and run the actual isolated worker
         run: |
+          bash -n deploy/install.sh
           bash -n deploy/start.sh
           bash -n deploy/backup.sh
           bash -n deploy/restore.sh
+          chmod -R go-rwx server web
           bash deploy/start.sh ci@example.org proxy
           curl --fail --retry 4 http://127.0.0.1:8787/api/health
           curl --fail http://127.0.0.1:8787/vendor/three/build/three.module.min.js -o /dev/null

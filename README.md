@@ -68,6 +68,8 @@ Beim Start zeigt der Server einen temporären Lehrkraft-Schlüssel. Für einen f
 
 ## Hostinger und Updates auf main
 
+[Einmalige Installation und automatische Updates](DEPLOY.md#recommended--one-time-setup-for-automatic-updates) · Der VPS übernimmt erfolgreich getestete Commits von main.
+
 Die Anleitung [DEPLOY.md](DEPLOY.md) beschreibt den VPS-Betrieb für robo.tinfo.space mit Docker Compose, getrennter Simulation, Datensicherung und HTTPS. Das Paket und der lokale Start sind für vertrauenswürdige Entwicklungstests gedacht. Für den VPS die Compose-Dateien verwenden. Vor einem öffentlichen Einsatz mit Kindern den Schutz der Ausführungsumgebung und die Datenschutz- und Löschprozesse prüfen.
 
 Unter Konto lassen sich Passwort, einmaliger Rettungscode und Löschung verwalten. Nach einem Passwortwechsel verfallen alle Sitzungen. Bei der Löschung eines Lehrkraftkontos werden dessen Klassen aufgelöst. Die einzelnen Schülerkonten bleiben erhalten.
