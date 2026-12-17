@@ -35,6 +35,8 @@ jobs:
           bash deploy/start.sh ci@example.org proxy
           curl --fail --retry 4 http://127.0.0.1:8787/api/health
           curl --fail http://127.0.0.1:8787/vendor/three/build/three.module.min.js -o /dev/null
+          bash -n deploy/connect.sh
+          bash deploy/test-edge.sh
           bash deploy/backup.sh
           bash deploy/restore.sh backups/*.db
           docker compose -f compose.yaml -f compose.https.yaml config --quiet
