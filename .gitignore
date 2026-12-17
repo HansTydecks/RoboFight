@@ -4,3 +4,9 @@ __pycache__/
 .pytest_cache/
 robofight.db
 *.db
+*.db-*
+.env
+.env.*
+backups/
+*.pyz
+.ruff_cache/

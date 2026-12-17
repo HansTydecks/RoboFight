@@ -1,0 +1,16 @@
+robo.tinfo.space {
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+        -Server
+    }
+    @private path /api/*
+    header @private Cache-Control "no-store"
+    reverse_proxy api:8000 {
+        header_up X-Real-IP {remote_host}
+    }
+}

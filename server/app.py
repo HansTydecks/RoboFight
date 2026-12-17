@@ -1,7 +1,7 @@
 """RoboFight REST API (FastAPI).
 
-Same game rules as the browser: the server imports the engine from web/py/robofight
-and re-runs every submitted program itself, so stars, bolts and Elo cannot be faked.
+Authentication and classrooms are shared with the legacy test harness.
+The online game's workspace and rules are installed by server.live_api.
 """
 
 import datetime
@@ -29,7 +29,7 @@ from robofight import data, economy  # noqa: E402
 from .db import DB  # noqa: E402
 from .isolate import run_isolated  # noqa: E402
 
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 TOKEN_DAYS = 30
 PBKDF2_ROUNDS = int(os.environ.get("ROBOFIGHT_PBKDF2_ROUNDS", "200000"))
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_\-äöüÄÖÜß]{3,20}$")
@@ -110,11 +110,22 @@ def bad(msg, code=400):
 
 
 def create_app(db_path=None):
+    production = os.getenv("ROBOFIGHT_PRODUCTION") == "1"
+    if production and (
+        os.getenv("ROBOFIGHT_INPROCESS")
+        or os.getenv("ROBOFIGHT_RUNNER") != "/ipc/runner.sock"
+        or len(os.getenv("ROBOFIGHT_TEACHER_KEY", "")) < 32
+        or PBKDF2_ROUNDS < 200000
+    ):
+        raise RuntimeError("Missing or unsafe production settings")
     data.load_from_dir(str(WEB))
     db = DB(db_path or os.environ.get("ROBOFIGHT_DB", str(ROOT / "robofight.db")))
     app = FastAPI(title="RoboFight", version=VERSION)
     app.state.db = db
-    origins = os.environ.get("ROBOFIGHT_CORS", "*").split(",")
+    if production:
+        from .access import WriteLimits
+        app.add_middleware(WriteLimits)
+    origins = os.environ.get("ROBOFIGHT_CORS", "").split(",")
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
 
     # ---------------------------------------------------------- auth
@@ -137,6 +148,7 @@ def create_app(db_path=None):
         return user
 
     def new_session(uid):
+        db.x("DELETE FROM sessions WHERE expires_at < ?", (time.time(),))
         token = secrets.token_urlsafe(32)
         db.x("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?,?,?)",
              (hashlib.sha256(token.encode()).hexdigest(), uid, time.time() + TOKEN_DAYS * 86400))
@@ -159,19 +171,28 @@ def create_app(db_path=None):
         name = body.username.strip()
         if not USERNAME_RE.match(name):
             bad("Benutzername: 3–20 Zeichen, nur Buchstaben, Zahlen, _ und -.")
-        if len(body.password) < 4:
-            bad("Das Passwort braucht mindestens 4 Zeichen.")
+        minimum=4 if os.getenv("ROBOFIGHT_INPROCESS")=="1" else 8
+        if not minimum<=len(body.password)<=256:
+            bad(f"Das Passwort braucht {minimum} bis 256 Zeichen.")
         if body.role not in ("student", "teacher"):
             bad("Ungültige Rolle.")
         if body.role == "teacher":
             key = os.environ.get("ROBOFIGHT_TEACHER_KEY")
-            if key and not hmac.compare_digest(key, body.teacher_key or ""):
+            if not key and os.getenv("ROBOFIGHT_INPROCESS")!="1":
+                bad("Lehrerschluessel auf dem Server einrichten.",403)
+            if key and not hmac.compare_digest(key.encode(), (body.teacher_key or "").encode()):
                 bad("Falscher Lehrer-Schlüssel.", 403)
+        if body.class_code and not db.one("SELECT 1 FROM classes WHERE code=?",(body.class_code.strip().upper(),)):
+            bad("Klassen-Code unbekannt.")
         if db.user_by_name(name):
             bad("Diesen Namen gibt es schon.", 409)
         salt = secrets.token_bytes(16)
         profile = economy.new_profile(name, (body.display_name or name).strip()[:30], body.role)
-        uid = db.create_user(name, body.role, salt, hash_pw(body.password, salt), profile)
+        digest = hash_pw(body.password, salt)
+        with db.lock:
+            if db.user_by_name(name):
+                bad("Diesen Namen gibt es schon.", 409)
+            uid = db.create_user(name, body.role, salt, digest, profile)
         if body.class_code:
             cls = db.one("SELECT * FROM classes WHERE code = ?", (body.class_code.strip().upper(),))
             if cls:
@@ -191,6 +212,9 @@ def create_app(db_path=None):
         token = authorization.removeprefix("Bearer ").strip()
         db.x("DELETE FROM sessions WHERE token_hash = ?", (hashlib.sha256(token.encode()).hexdigest(),))
         return {"ok": True}
+
+    from .accounts import install_accounts
+    install_accounts(app, db, current_user, hash_pw)
 
     @app.get("/api/me")
     def me(user=Depends(current_user)):
@@ -444,6 +468,19 @@ def create_app(db_path=None):
             bad("Diesen Klassen-Code gibt es nicht.", 404)
         db.x("UPDATE users SET class_id = ? WHERE id = ?", (cls["id"], user["id"]))
         return me_payload(db.user(user["id"]), load(user))
+
+    from .live_api import install
+    if os.getenv("ROBOFIGHT_INPROCESS")!="1":
+        legacy=("/api/arena","/api/missions","/api/loadout","/api/shop","/api/settings","/api/classes/{cid}")
+        app.router.routes[:]=[r for r in app.router.routes if not r.path.startswith(legacy)]
+    install(app,db,current_user,teacher,own_class)
+
+    @app.post("/api/classroom/{cid}/students")
+    def create_student(cid:int, body:RegisterIn,user=Depends(teacher)):
+        cls=own_class(cid,user)
+        result=register(RegisterIn(username=body.username,password=body.password,class_code=cls["code"]))
+        logout("Bearer "+result["token"])
+        return {"ok":True}
 
     # ---------------------------------------------------------- static game
     if WEB.exists() and not os.environ.get("ROBOFIGHT_NO_STATIC"):

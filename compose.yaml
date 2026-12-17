@@ -1,0 +1,58 @@
+name: robofight
+x-runtime: &runtime
+  restart: unless-stopped
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777"]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+services:
+  runner:
+    <<: *runtime
+    build:
+      context: .
+      target: runner
+    network_mode: none
+    mem_limit: 640m
+    pids_limit: 32
+    cpus: 1.0
+    volumes:
+      - ipc:/ipc
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.socket(socket.AF_UNIX); s.connect('/ipc/runner.sock'); s.close()"]
+      interval: 15s
+      timeout: 4s
+      start_period: 5s
+      retries: 4
+  api:
+    <<: *runtime
+    build:
+      context: .
+      target: api
+    depends_on:
+      runner:
+        condition: service_healthy
+    mem_limit: 768m
+    pids_limit: 80
+    environment:
+      ROBOFIGHT_PRODUCTION: "1"
+      ROBOFIGHT_DB: /data/game.db
+      ROBOFIGHT_RUNNER: /ipc/runner.sock
+      ROBOFIGHT_TEACHER_KEY: ${ROBOFIGHT_TEACHER_KEY:?Run deploy/start.sh}
+      ROBOFIGHT_CONTACT: ${ROBOFIGHT_CONTACT:?Set your contact address}
+    volumes:
+      - ipc:/ipc:ro
+      - players:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health',timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 5s
+      retries: 5
+volumes:
+  ipc:
+  players:

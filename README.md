@@ -1,109 +1,84 @@
 # RoboFight
 
-Lernspiel: Kinder programmieren einen Roboter in **echtem Python**. In der Kampagne löst er selbstständig Missionen,
-in der **3D-Arena** kämpft er gegen KI-Gegner und andere Spieler. Neue Waffen und Module gibt es nicht für Geld,
-sondern **für gelernte Programmierkonzepte**.
+Programmiere deinen Roboter in Python. Kämpfe, Sensoren und jeder Schritt durch die Welt laufen in Python auf dem Server. Im Browser gibt es einen Editor, eine 3D-Ansicht und die Wiedergabe. Die Wiedergabetasten beeinflussen weder Roboter noch Ergebnis.
 
-Spielen: **https://hanstydecks.github.io/RoboFight/** · Ideen & Hintergründe: [KONZEPT.md](KONZEPT.md)
+## Lokal starten
 
-## Was drin ist
+Mit Python 3.12 und Node 22 im Projektordner ausführen.
 
-| Bereich | Inhalt |
-|---|---|
-| **Konten** | Registrieren, Anmelden, Abmelden. Zwei Modi: *Auf diesem Gerät* (mehrere Kinder pro Browser, funktioniert ohne Server, auch auf GitHub Pages) oder *Online/Schule* über den RoboFight-Server (geräteübergreifend, gemeinsame Rangliste, Klassen). |
-| **Kampagne** | 16 Missionen in 2 Kapiteln: Befehle → Parameter → `for` → `while` → `if/else` → `elif` → Variablen → `def` → Parameter → Listen → Dictionaries → `update()`. Mehrere Kartenvarianten verhindern Hardcoding. 2D- und 3D-Ansicht. |
-| **Fortschritt** | Sterne (gelöst / wenig Zeilen / wenig Züge), XP und 12 Level, 13 Abzeichen, Schrauben als Währung. |
-| **Werkstatt & Shop** | 4 Chassis, 4 Waffen (Laser, Minen, Raketen, Railgun), 6 Module (Turbo, Panzerplatten, Akku, Schild, Reparatur, Radar), 7 Lackierungen, 5 Aufsätze. Alle Teile als 3D-Modelle, mit Gewichtsbudget pro Chassis. Teile werden über Missionen (also Konzepte) freigeschaltet. |
-| **3D-Arena** (three.js) | Bots programmiert man mit `def update(robot):`. Alle Roboter handeln gleichzeitig und deterministisch. Training gegen 5 KI-Stufen, Ranglistenkämpfe mit Elo und Ligen (Bronze bis Meister-Coder), Kampf-Historie mit Wiederholung, tägliches Kampflimit. |
-| **Schule** | Lehrkräfte legen Klassen mit Klassen-Code an, sehen eine Fortschritts-Matrix (Schüler × Missionen), lesen den Code der Schüler und setzen das Tageslimit für Ranglistenkämpfe. |
-| **Kindgerecht** | Deutsche Fehlermeldungen, Erkennung von Endlosschleifen, nur `math` und `random` als Imports, kein Chat, Sounds per WebAudio (abschaltbar), läuft auf Tablet und Handy (Tastenleiste, Befehlskarten zum Antippen). |
-| **Datenschutz** | Alles selbst gehostet: Pyodide, CodeMirror und three.js kommen aus `web/vendor`, keine Drittanbieter-CDNs. |
-
-## Schnellstart (nur Browser, ohne Server)
-
-```bash
-npm install      # lädt Pyodide, CodeMirror und three.js nach web/vendor
-npm start        # http://localhost:8000
+```sh
+python -m pip install -r server/requirements.txt
+npm ci
+python -m server
 ```
 
-Konten werden dann im Browser gespeichert. So läuft auch die GitHub-Pages-Version.
+[Spiel öffnen](http://127.0.0.1:8000) und ein Konto mit Fantasienamen und mindestens acht Zeichen Passwort anlegen. Ein lokaler Server hat seine eigene Spielgemeinschaft. Für mehrere Geräte müssen alle dieselbe Serveradresse verwenden. Der Browser braucht WebGL 2 und JavaScript. Alle Grafik- und Editorbibliotheken werden vom eigenen Server geladen.
 
-## Mit Server (Konten auf allen Geräten, Klassen, gemeinsame Rangliste)
+Das Paket lässt sich nach `npm ci` mit `python scripts/standalone.py RoboFight.pyz` bauen. Es enthält die Browserdateien. Zum Spielen mit dem Paket reichen Python 3.12, FastAPI und Uvicorn.
 
-```bash
-npm install
-pip install -r server/requirements.txt
-ROBOFIGHT_TEACHER_KEY=geheim123 python -m server --host 0.0.0.0 --port 8000
+```sh
+python -m pip install fastapi uvicorn
+python RoboFight.pyz
 ```
 
-Der Server liefert das Spiel unter `http://<server>:8000/` gleich mit aus und erkennt sich dort selbst.
-Läuft das Spiel woanders (z. B. auf GitHub Pages), tragt die Server-Adresse in `web/config.js` ein
-oder gebt sie beim Login unter „Online / Schule“ ein.
+Die Paketversion verwendet `RoboFight.db` im persönlichen Ordner. Im Quellprojekt liegt die Datenbank standardmäßig im Projektordner. Mit `--db PFAD` lässt sie sich festlegen. Bei einem Wechsel den Server stoppen, die Datenbank sichern und für die neue Version denselben Pfad angeben. Bestehende Konten können sich anmelden. Die neuen Punkte und Entwürfe sind von den früheren Rastermissionen getrennt.
 
-| Umgebungsvariable | Bedeutung |
-|---|---|
-| `ROBOFIGHT_TEACHER_KEY` | Schlüssel, den Lehrkräfte bei der Registrierung angeben müssen. Ohne diese Variable kann sich jeder als Lehrkraft registrieren (nur zum Testen). |
-| `ROBOFIGHT_DB` | Pfad der SQLite-Datenbank (Standard: `robofight.db`). |
-| `ROBOFIGHT_CORS` | Erlaubte Herkunft(en) für Browser-Anfragen, z. B. `https://hanstydecks.github.io` (Standard: `*`). |
+## Die ersten zehn Minuten
 
-Der Server führt jedes eingereichte Programm selbst noch einmal aus, und zwar in einem eigenen Prozess mit Zeitlimit.
-Sterne, Schrauben und Elo lassen sich deshalb nicht fälschen. Für einen öffentlichen Betrieb sollte der Server
-zusätzlich in einem abgeschotteten Container ohne Netzwerkzugriff laufen.
+1. **Werkstatt** – Der gelbe Kern liegt drei Felder entfernt. Zwei Befehle sind schon da. Unter Hilfe eine Karte ergänzen oder die fehlende Python-Zeile schreiben. Dann „Code starten“ wählen.
+2. **Funkmaus** – In der Funktion `update(robot)` trifft der Roboter selbst die Entscheidung. Was soll er tun, wenn `robot.enemy_ahead()` wahr ist? Ersetze `pass` durch einen eingerückten Befehl und beobachte den Kampf.
+3. **Schrottplatz** – Orientiere dich an der Richtung über dem Roboter. Steht er falsch, bleibt er genau dort. „Ab hier neu schreiben“ kommentiert den bisherigen Code aus. Ein Neustart des Programms führt alle aktiven Zeilen vom aktuellen Feld aus aus.
+4. **Freies Training** – Vergleiche Pixel, Bunker und Orbit. Ändere nur eine Entscheidung und vergleiche deine persönlichen Werte unter Erfolge. Die Programmierprüfung ist erst für die Ranglisten erforderlich.
 
-## Tests
+## Programmieren
 
-```bash
-pip install pytest fastapi uvicorn httpx
-npm test
+Im Handbuch im Spiel stehen die Welt- und Arena-Befehle. In der Welt sind direkte Befehle möglich. Später übernimmt `update(robot)` autonom die nächste Entscheidung. Im Kampf läuft die Funktion achtmal pro Sekunde. Eine Geschwindigkeit bleibt erhalten. Der letzte Fähigkeitsbefehl pro Schritt zählt unabhängig davon. Die Simulation berechnet die Begegnung vorab. Der Browser interpoliert die gespeicherten Zustände in Echtzeit. Für die Wettkampfwertung zählt nur das Serverergebnis.
+
+```python
+def update(robot):
+    if robot.sudden_death:
+        robot.move_towards(robot.target())
+    elif robot.enemy_ahead():
+        robot.stop()
+    else:
+        robot.move_towards(robot.nearest_enemy())
+
+    if robot.ready("shoot") and robot.enemy_ahead():
+        robot.shoot()
 ```
 
-85 Tests decken Folgendes ab: Musterlösungen aller Missionen mit 3 Sternen, typische Fehler und Abkürzungen,
-Arena-Regeln (Laser, Raketen, Minen, Schild, Bewegungskonflikte, Determinismus), KI-Stufen, Ökonomie
-(Shop, Ausrüstung, Elo, Tageslimit, Abzeichen) und die komplette Server-API inklusive Klassen.
+- **Projekte** – Eigene Entwürfe je Roboter und Modus, je Station und für die Prüfung. Öffne „+ Datei“, etwa für `wege.py`. „In allen Entwürfen verwenden“ macht daraus eine persönliche Bibliothek. Verwende `import wege` in deinen Programmen.
+- **Tests** – `tests.py` kann eigene Module importieren und Funktionen mit `assert` prüfen. Im Test gibt es keinen laufenden Roboter. Der Debugger zeigt bis zu 500 Schritte mit Zeile und lokalen Werten. Auf schmalen Bildschirmen liegen Tests und Versionen in „Werkzeuge“.
+- **Versionen** – Entwürfe werden automatisch gespeichert. Benannte Versionen enthalten alle Dateien. Bei Wiederherstellung wird der vorherige Entwurf gesichert und die aktuelle persönliche Bibliothek eingebunden. Liga- und Teamversionen bleiben bis zum erneuten Einreichen unverändert.
+- **Python** – Eingeschränkter CPython-Sprachumfang mit Funktionen, Variablen, Schleifen, Listen, Dictionaries, eigenen Modulen sowie Teilen von math und random. Bis zu 16 Dateien, 20.000 Zeichen je Datei und 64.000 Zeichen insgesamt. Keine Installation eigener Pakete. Keine Datei- oder Netzwerk-API für Schülerprogramme.
 
-## Aufbau
+## Wettbewerb und Fortschritt
 
+Ein Programm muss in der Prüfung mit dem Basisroboter zwei Tore, drei Kristalle und 50 Schaden in drei getrennten Tests erreichen. Die Programmierliga legt Roboter und Fähigkeiten fest. In der offenen Liga gelten alle gekauften Teile. Eine Einreichung wird erst mit einem zweiten eingereichten Bot zu einer gewerteten Serie. Es gibt keine erfundenen Ranglisteneinträge.
+
+Eine Serie spielt denselben Modus auf bis zu drei Karten. Bei zwei Siegen endet sie. Bei Gleichstand schrumpft das Feld, dann entscheidet die verbleibende Struktur. Bei exakter Gleichheit bleibt ein Remis möglich. Die Elo-Wertung startet bei 1000 und verwendet K = 32. Der kooperative Titan-Raid hat keine gegnerische Rangliste. Die freiwillige Teamfreigabe stellt anderen einen festen Bot als Partner zur Verfügung. Der Quelltext wird nicht an andere Spieler geschickt.
+
+Weltaufgaben wechseln montags um 00 Uhr UTC ab 14. Dezember 2026. Abgelaufene Aufgaben sind im Wochenauswahlfeld trainierbar, auch nach verpassten Wochen. Persönliche Rekorde und Lösungen bleiben erhalten. Die Rangliste der vergangenen Woche bleibt eingefroren. Vier Wochen bilden eine Saison.
+
+100 XP ergeben ein Kontolevel, 150 je Roboter eine Meisterschaftsstufe. Drei neue Varianten erfüllen das Tagesziel. Wiederkehr, Fehler, Erfolg und individuelle Rekorde bringen unterschiedliche Belohnungen. Die vier Meilensteine messen Navigation, Energieeffizienz, Zuverlässigkeit und Strategie. Hinweise werden pro Konzept nach eigenständigen Lösungen reduziert und bei Fehlern wieder eingeblendet. Das ist eine Heuristik, keine pädagogische Leistungsdiagnose.
+
+## Lehrkräfte
+
+Beim Start zeigt der Server einen temporären Lehrkraft-Schlüssel. Für einen festen Schlüssel vor dem Start die Umgebungsvariable `ROBOFIGHT_TEACHER_KEY` setzen. Bei der Registrierung den Schlüssel unter „Klasse oder Lehrkraft“ eintragen. Im Konto lassen sich Klassen, Schülerkonten und Aufgaben anlegen. Alternativ können Spieler einer Klasse per Code beitreten und sie wieder verlassen. Lehrkräfte sehen die Namen ihrer Klasse und den Lernfortschritt. Die Ranglisten verwenden generierte Aliasse. Für Zeiträume gilt UTC. Bei Überschneidungen hat die zuletzt erstellte aktive Aufgabe Vorrang.
+
+## Hostinger und Updates auf main
+
+Die Anleitung [DEPLOY.md](DEPLOY.md) beschreibt den VPS-Betrieb für robo.tinfo.space mit Docker Compose, getrennter Simulation, Datensicherung und HTTPS. Das Paket und der lokale Start sind für vertrauenswürdige Entwicklungstests gedacht. Für den VPS die Compose-Dateien verwenden. Vor einem öffentlichen Einsatz mit Kindern den Schutz der Ausführungsumgebung und die Datenschutz- und Löschprozesse prüfen.
+
+Unter Konto lassen sich Passwort, einmaliger Rettungscode und Löschung verwalten. Nach einem Passwortwechsel verfallen alle Sitzungen. Bei der Löschung eines Lehrkraftkontos werden dessen Klassen aufgelöst. Die einzelnen Schülerkonten bleiben erhalten.
+
+`ROBOFIGHT_INPROCESS=1` ist ausschließlich für automatisierte Tests bestimmt. Es aktiviert auch die alten Testendpunkte. Diese Option niemals im laufenden Spiel setzen.
+
+## Qualitätssicherung
+
+```sh
+python -m pip install pytest httpx -r server/requirements.txt
+python -m pytest -q
 ```
-web/                         ← das Spiel (statisch, läuft so auf GitHub Pages)
-  index.html, config.js, css/, img/
-  missions.json  parts.json  arenas.json  ai_bots.json  badges.json  bots/*.py
-  py/robofight/              ← Spiel-Engine in Python – läuft im Browser (Pyodide) UND auf dem Server
-    world.py       Kampagnen-Simulation (Raster, Ticks, Gegner)
-    robot_api.py   das robot-Objekt der Kampagne + Freischalt-Sperren
-    arena.py       Arena: mehrere Bots, update(robot), gleichzeitige Züge, Waffen & Module
-    runner.py      führt Kindercode aus, zeichnet Replays auf
-    economy.py     Sterne, XP, Level, Schrauben, Shop, Ausrüstung, Elo, Abzeichen
-    sandbox.py     erlaubte Builtins/Imports, Schrittlimit
-    errors.py      kindgerechte Fehlermeldungen
-  js/
-    app.js         Start, Router, Topbar
-    api.js         LocalBackend (Browser) / RemoteBackend (Server) – gleiche Schnittstelle
-    worker.js      Pyodide im Web Worker
-    screens/       login, map, mission, garage, shop, arena, profile, teacher, help
-    three/         models.js (3D-Modelle aller Teile), scene3d.js (3D-Arena, Turntable)
-    renderer.js, sprites.js   2D-Ansicht
-    replay-view.js, player.js Replay-Steuerung (2D/3D)
-server/                      ← FastAPI + SQLite (Konten, Prüfung, Rangliste, Klassen)
-tests/                       ← pytest
-```
 
-### Eigene Missionen
-
-Trage eine neue Mission in `web/missions.json` ein und ergänze eine Musterlösung in `tests/test_missions.py`.
-Die Kartenzeichen sind: `#` Wand, `.` Boden, `> < ^ v` Start, `G` Ziel, `C` Kristall, `T` Zielscheibe, `E` Wachposten,
-`B` Boss, `F` Freund, `1`–`4` Arena-Startplätze. Missionen mit `"type": "arena"` laufen in der Arena-Engine.
-
-### Eigene Grafiken
-
-- **2D:** `registerSprite("robot", "img/robot.png")` in `web/js/sprites.js` ersetzt die gezeichnete Figur.
-- **3D:** Jedes Teil wird in `web/js/three/models.js` von einer eigenen Funktion gebaut (`CHASSIS`, `WEAPONS`, `MODULES`, `HATS`).
-  Dort lässt sich jedes Teil einzeln durch ein GLTF-Modell ersetzen. Die Position und die Blickrichtung +X bleiben dabei gleich.
-
-### Neue Teile
-
-Ergänze das Teil in `web/parts.json` (Gewicht, Preis, Freischalt-Mission, Werte), die Logik in `web/py/robofight/arena.py`
-und das 3D-Modell in `models.js`.
-
-## Online stellen
-
-`.github/workflows/ci.yml` testet jeden Push. Pushes auf `main` veröffentlicht der Workflow auf GitHub Pages.
+Die neuen Spieltests liegen in `tests/test_live.py`. Die frühere Raster-Engine bleibt für Regressionstests im Quellcode. Die aktiven Einstiegspunkte sind `web/index.html`, `web/js/game.js`, `web/js/stage.js` und `server/live_api.py`.

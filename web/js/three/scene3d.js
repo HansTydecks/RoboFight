@@ -94,6 +94,7 @@ export class Scene3D {
   setMap(map) {
     this.map = map;
     this._clearDynamic();
+    this.world.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); if(o.isInstancedMesh) o.dispose(); });
     this.world.clear();
     const { width: w, height: h } = map;
     const walls = new Set(map.walls.map(([x, y]) => `${x},${y}`));
@@ -101,9 +102,9 @@ export class Scene3D {
     const floorGeo = new THREE.BoxGeometry(0.96, 0.1, 0.96);
     const floor = new THREE.InstancedMesh(floorGeo, new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.2 }), floorCount);
     const wallGeo = new THREE.BoxGeometry(1, 0.7, 1);
-    const wallMesh = new THREE.InstancedMesh(wallGeo, new THREE.MeshStandardMaterial({ color: "#43539a", roughness: 0.6, metalness: 0.3 }), Math.max(1, walls.size));
+    const wallMesh = new THREE.InstancedMesh(wallGeo, new THREE.MeshStandardMaterial({ color: "#182b49", roughness: 0.6, metalness: 0.3 }), Math.max(1, walls.size));
     const m = new THREE.Matrix4();
-    const cA = new THREE.Color("#1c2654"), cB = new THREE.Color("#222d63");
+    const cA = new THREE.Color("#17304b"), cB = new THREE.Color("#213b56");
     let fi = 0, wi = 0;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -122,8 +123,8 @@ export class Scene3D {
     wallMesh.receiveShadow = true;
     this.world.add(floor, wallMesh);
     // wall top trim
-    const trim = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 0.04, 1.0),
-      new THREE.MeshStandardMaterial({ color: "#6a7cd6", emissive: "#2a3570", emissiveIntensity: 0.6 }), Math.max(1, walls.size));
+    const trim = new THREE.InstancedMesh(new THREE.BoxGeometry(.96, 0.04, .96),
+      new THREE.MeshStandardMaterial({ color: "#364c68", emissive: "#10182a", emissiveIntensity: 0.6 }), Math.max(1, walls.size));
     wi = 0;
     for (const key of walls) {
       const [x, y] = key.split(",").map(Number);
@@ -131,6 +132,27 @@ export class Scene3D {
       trim.setMatrixAt(wi++, m);
     }
     this.world.add(trim);
+    // Inset floor markings and illuminated edge strips.
+    const strips = new THREE.InstancedMesh(new THREE.BoxGeometry(0.65, 0.035, 0.075),
+      new THREE.MeshBasicMaterial(), Math.max(1, walls.size));
+    const accent = new THREE.Color();
+    let n = 0;
+    for (const key of walls) {
+      const [x, y] = key.split(",").map(Number);
+      const vertical = x === 0 || x === w-1;
+      m.makeRotationY(vertical ? Math.PI/2 : 0);
+      m.setPosition(x, .765, y);
+      strips.setMatrixAt(n, m);
+      strips.setColorAt(n++, accent.set(vertical ? "#42e5ff" : "#ffbc38"));
+    }
+    strips.count=n;
+    this.world.add(strips);
+    const circle = new THREE.Mesh(new THREE.RingGeometry(1.81,1.87,64),
+      new THREE.MeshBasicMaterial({color:"#4c7e9d",transparent:true,opacity:.65}));
+    circle.rotation.x=-Math.PI/2;
+    circle.position.set((w-1)/2,.008,(h-1)/2);
+    this.world.add(circle);
+
     if (map.goal) {
       const [gx, gy] = map.goal;
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 10, 32),
@@ -189,6 +211,7 @@ export class Scene3D {
   }
 
   _clearDynamic() {
+    this.dyn.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); });
     this.dyn.clear();
     this.objects.clear();
     this.overlay.innerHTML = "";

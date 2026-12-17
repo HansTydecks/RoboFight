@@ -5,7 +5,7 @@
 const LOCAL = "../vendor/pyodide/";
 const CDN = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
 const PY_FILES = ["__init__.py", "errors.py", "sandbox.py", "world.py", "robot_api.py", "runner.py",
-  "data.py", "arena.py", "economy.py"];
+  "data.py", "lab.py", "arena.py", "economy.py"];
 
 let py = null;
 
@@ -35,10 +35,10 @@ async function boot() {
   await Promise.all(aiBots.map(async (b) => {
     b.code = await (await fetch("../bots/" + b.file, { cache: "no-cache" })).text();
   }));
-  pyodide.runPython("import sys\nsys.path.insert(0, '/home/pyodide')\nimport robofight\nfrom robofight import data, economy");
+  pyodide.runPython("import sys\nsys.path.insert(0, '/home/pyodide')\nimport robofight\nfrom robofight import data, economy, lab");
   pyodide.globals.get("data").set_data_json(JSON.stringify({ parts, arenas, ai_bots: aiBots, missions, badges }));
   py = {
-    runMission: pyodide.globals.get("robofight").run_mission_json,
+    lab: pyodide.globals.get("lab").compete_json, runMission: pyodide.globals.get("robofight").run_mission_json,
     runMatch: pyodide.globals.get("robofight").run_match_json,
     economy: pyodide.globals.get("economy").call_json,
   };
@@ -55,7 +55,7 @@ onmessage = async (e) => {
   await ready;
   try {
     let json;
-    if (msg.type === "run") json = py.runMission(JSON.stringify(msg.mission), msg.code);
+    if (msg.type === "lab") json = py.lab(JSON.stringify(msg.args)); else if (msg.type === "run") json = py.runMission(JSON.stringify(msg.mission), msg.code);
     else if (msg.type === "match") json = py.runMatch(JSON.stringify(msg.args));
     else if (msg.type === "economy") json = py.economy(msg.op, msg.profile ? JSON.stringify(msg.profile) : "", JSON.stringify(msg.args || {}));
     else throw new Error("unknown message " + msg.type);

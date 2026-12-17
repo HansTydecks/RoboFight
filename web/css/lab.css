@@ -1,0 +1,303 @@
+@font-face {
+  font-family: race;
+  src: url(../fonts/title.woff2);
+}
+@font-face {
+  font-family: barlow;
+  src: url(../fonts/body.woff2);
+}
+:root {
+  --panel: #0f1b30;
+  --line: #283c56;
+  --accent: #56e3fc;
+  --muted: #a1b7d0;
+  --gold: #ffbf20;
+}
+body {
+  background: radial-gradient(ellipse at top, #163151, #050c19 72%);
+  font:
+    16px/1.5 barlow,
+    sans-serif;
+}
+header,
+main {
+  max-width: 1550px;
+  margin: auto;
+  width: 95%;
+}
+header,
+.bar,
+.row,
+#hud,
+#rounds {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header {
+  padding: 14px 0;
+  gap: 2vw;
+}
+header a,
+#export,
+#view {
+  margin-left: auto;
+}
+header a {
+  text-decoration: none;
+}
+.brand {
+  font: 32px race;
+}
+.brand b,
+small,
+#scores {
+  color: var(--gold);
+}
+#status,
+#save,
+footer {
+  font-size: 14px;
+  color: var(--muted);
+}
+.hero {
+  border: 1px solid #3b5277;
+  border-radius: 20px;
+  background:
+    linear-gradient(90deg, #09152a 27%, #09152ae6 46%, transparent 80%),
+    url(../img/bolt.png) right 33% / 65% auto no-repeat;
+  padding: clamp(16px, 2.1vw, 36px) 3vw;
+}
+h1 {
+  font: clamp(34px, 4.7vw, 74px)/1 race;
+  text-transform: uppercase;
+  margin: 6px 0 12px;
+  color: white;
+}
+small {
+  letter-spacing: 3px;
+}
+.hero p {
+  margin: 0;
+  max-width: 55%;
+}
+.bar {
+  margin: 16px 0;
+}
+.bar label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+.bar .primary {
+  margin-left: auto;
+  background: var(--gold);
+  color: #171a29;
+}
+.bar .btn,
+.bar select {
+  height: 44px;
+  font: 16px barlow;
+  border-radius: 9px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+  gap: 16px;
+  align-items: start;
+}
+.box {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  overflow: hidden;
+}
+.row {
+  margin-bottom: 10px;
+  gap: 6px;
+}
+.row button,
+#rounds button {
+  background: #1b2c47;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 12px;
+  font: 15px barlow;
+  color: white;
+  cursor: pointer;
+}
+button:hover,
+.row button.selected,
+#rounds button.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#editor .CodeMirror,
+#editor textarea {
+  height: clamp(390px, 55vh, 650px);
+  font: 14px/1.55 var(--mono);
+  background: #070f20;
+  border-radius: 10px;
+}
+#save,
+details,
+#notice,
+#scores:not(:empty),
+#trace,
+#result {
+  padding: 10px 6px;
+}
+#notice {
+  color: var(--accent);
+}
+#notice.error {
+  color: #ff879b;
+}
+#scores {
+  font-size: 18px;
+}
+details {
+  border-top: 1px solid var(--line);
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+#api p,
+#parts p {
+  font: 14px/1.6 system-ui;
+}
+#parts code,
+#api code {
+  overflow-wrap: anywhere;
+}
+#empty {
+  padding: clamp(12px, 3vw, 54px);
+  background: repeating-linear-gradient(
+    45deg,
+    #0b1528 0 12px,
+    #0d182d 12px 24px
+  );
+  border-radius: 12px;
+  color: #c0d0e7;
+}
+#empty h2 {
+  margin: 0;
+  color: white;
+  font: 36px race;
+}
+#rounds {
+  gap: 6px;
+  margin-bottom: 12px;
+}
+#rounds button {
+  font-size: 14px;
+  padding: 6px 9px;
+}
+#hud {
+  justify-content: space-between;
+  margin: 10px 0;
+  font-size: 15px;
+}
+#hud span:first-child {
+  color: var(--gold);
+}
+#hud span:last-child {
+  color: #e290ff;
+}
+#trace {
+  font: 14px/1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #071022;
+  border-radius: 8px;
+}
+#result {
+  color: var(--muted);
+}
+footer {
+  padding: 24px 0;
+}
+#stage .canvas-wrap {
+  padding: 0;
+}
+@media (max-width: 980px) {
+  .columns {
+    grid-template-columns: 100%;
+  }
+  .bar .primary {
+    margin-left: 0;
+  }
+  .hero p {
+    max-width: 65%;
+  }
+  #editor .CodeMirror {
+    height: 330px;
+  }
+  .hero {
+    background-size: cover;
+    background-position:
+      center,
+      65% 30%;
+  }
+}
+@media (max-width: 550px) {
+  .hero p {
+    max-width: 93%;
+    text-shadow: 1px 1px 4px #000;
+  }
+  .hero {
+    background-image:
+      linear-gradient(90deg, #071227fa, #08142777), url(../img/bolt.png);
+  }
+  header a {
+    font-size: 14px;
+  }
+  .bar {
+    gap: 6px;
+  }
+  .bar label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .bar select {
+    width: 70%;
+  }
+  .bar .btn {
+    font-size: 14px;
+    padding: 7px;
+  }
+  .box {
+    padding: 8px;
+  }
+  .row button {
+    padding: 6px 9px;
+  }
+  #editor .CodeMirror {
+    font-size: 12px;
+  }
+}
+.hero {
+  display: block;
+  margin-bottom: 0;
+}
+.hero p {
+  color: #e2ebff;
+}
+#editor .cm-active-run {
+  background: #ffbc2038;
+  box-shadow: inset 3px 0 #ffc420;
+}
+#analysis {
+  scroll-margin: 10px;
+}
+@media (min-width: 981px) {
+  .columns > section:first-child {
+    position: sticky;
+    top: 8px;
+  }
+}

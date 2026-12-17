@@ -73,6 +73,41 @@ export class Arena {
     }
     if (map.goal) draw(ctx, "goal", map.goal[0] * s, map.goal[1] * s, s, { t });
 
+    if (a.bots) {
+      // Interpolate the Python replay only. No decisions or collision logic here.
+      for(const m of a.mines) {
+        ctx.fillStyle=m.armed?"#ff4c64":"#8892c0"
+        ctx.beginPath();ctx.arc((m.x+.5)*s,(m.y+.5)*s,s*.2,0,Math.PI*2);ctx.fill()
+      }
+      for(const bot of a.bots){
+        const next=b.bots[bot.id],x=s*lerp(bot.x,next.x,ep),y=s*lerp(bot.y,next.y,ep)
+        draw(ctx,"robot",x,y,s,{t,angle:lerpAngle(DIR_ANGLE[bot.dir],DIR_ANGLE[next.dir],ep),
+          color:bot.id?"#bc84ff":"#ffc528",colorDark:bot.id?"#6736a7":"#bc6719",dead:!bot.alive})
+        if(bot.shield){
+          ctx.strokeStyle="#60edff";ctx.lineWidth=2;ctx.beginPath()
+          ctx.arc(x+s/2,y+s/2,s*.54,0,Math.PI*2);ctx.stroke()
+        }
+        if(bot.alive)this._hpBar(x,y-s*.12,s,bot.hp/bot.max_hp)
+      }
+      for(const r of a.rockets){
+        const next=b.rockets.find(v=>v.id===r.id)||r
+        ctx.fillStyle="#ffae35";ctx.beginPath()
+        ctx.arc((lerp(r.x,next.x,ep)+.5)*s,(lerp(r.y,next.y,ep)+.5)*s,s*.15,0,Math.PI*2);ctx.fill()
+      }
+      for(const e of events){
+        if(e.type==="laser"||e.type==="rail"){
+          ctx.strokeStyle=e.by?"#e595ff":"#ffdc63";ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=10
+          ctx.lineWidth=e.type==="rail"?6:3;ctx.beginPath()
+          ctx.moveTo((e.fx+.5)*s,(e.fy+.5)*s);ctx.lineTo((e.tx+.5)*s,(e.ty+.5)*s);ctx.stroke()
+        }
+        if(e.type==="explode"||e.type==="mine_explode"||e.type==="rocket_explode"){
+          ctx.fillStyle="#ff9322bb";ctx.beginPath()
+          ctx.arc((e.x+.5)*s,(e.y+.5)*s,Math.sin(p*Math.PI)*s*.7,0,Math.PI*2);ctx.fill()
+        }
+      }
+      ctx.restore()
+      return
+    }
     // crystals (fade out the ones picked up during this transition)
     const bSet = new Set(b.crystals.map(([x, y]) => `${x},${y}`));
     for (const [x, y] of a.crystals) {

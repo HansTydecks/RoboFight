@@ -14,27 +14,26 @@ jobs:
           python-version: "3.12"
       - run: pip install pytest httpx -r server/requirements.txt
       - run: python -m pytest -q
-
-  # Deploys the game to GitHub Pages on pushes to main.
-  # Enable once in the repo: Settings → Pages → Source: "GitHub Actions".
-  deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: test
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm ci || npm install
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: web
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - run: npm ci
+      - run: node --input-type=module --check < web/js/game.js
+      - run: node --input-type=module --check < web/js/stage.js
+      - run: python scripts/standalone.py RoboFight.pyz
+      - run: python RoboFight.pyz --help
+      - name: Validate deployment and run the actual isolated worker
+        run: |
+          bash -n deploy/start.sh
+          bash -n deploy/backup.sh
+          bash -n deploy/restore.sh
+          bash deploy/start.sh ci@example.org proxy
+          curl --fail --retry 4 http://127.0.0.1:8787/api/health
+          curl --fail http://127.0.0.1:8787/vendor/three/build/three.module.min.js -o /dev/null
+          bash deploy/backup.sh
+          bash deploy/restore.sh backups/*.db
+          docker compose -f compose.yaml -f compose.https.yaml config --quiet
+          docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Show container errors
+        if: failure() && hashFiles('.env') != ''
+        run: docker compose logs --tail=80

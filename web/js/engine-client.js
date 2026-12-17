@@ -63,6 +63,8 @@ export class Engine {
     return this._send({ type: "run", mission, code });
   }
 
+  lab(args) { return this._send({ type: "lab", args }, 60000); }
+
   match(args) {
     return this._send({ type: "match", args }, 60000);
   }

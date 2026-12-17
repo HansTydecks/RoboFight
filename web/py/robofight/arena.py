@@ -488,6 +488,7 @@ class ArenaWorld:
         self.frames.append({
             "tick": self.tick,
             "bots": [b.to_frame() for b in self.bots],
+            "actions": [b.action[0] if b.action else None for b in self.bots],
             "lines": {str(b.id): b.action_line for b in self.bots},
             "rockets": [{"id": r["id"], "x": r["x"], "y": r["y"], "dir": r["dir"], "owner": r["owner"]}
                         for r in self.rockets],
