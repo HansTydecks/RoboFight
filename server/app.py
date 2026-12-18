@@ -29,7 +29,7 @@ from robofight import data, economy  # noqa: E402
 from .db import DB  # noqa: E402
 from .isolate import run_isolated  # noqa: E402
 
-VERSION = "3.0.0"
+VERSION = "3.0.1"
 TOKEN_DAYS = 30
 PBKDF2_ROUNDS = int(os.environ.get("ROBOFIGHT_PBKDF2_ROUNDS", "200000"))
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_\-äöüÄÖÜß]{3,20}$")

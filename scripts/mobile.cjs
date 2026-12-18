@@ -85,6 +85,13 @@ server.stderr.on("data", (d) => {
     await click("nav:home");
     await p.reload();
     await p.waitForSelector("#hero canvas");
+    await click("nav:account")
+    await click("nav:tutorial")
+    await click("insert:0")
+    await click("run")
+    await p.waitForSelector('[data-a="nav:tutorialFight"]')
+    await click("nav:home")
+    await p.waitForSelector("#hero canvas")
     assert.deepEqual(errors, []);
   } finally {
     await b.close();

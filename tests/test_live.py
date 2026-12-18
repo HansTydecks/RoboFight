@@ -350,3 +350,19 @@ def test_day_bonus_and_duplicate_purchase(client):
     assert (
         c.get("/api/game", headers=h).json()["player"]["bolts"] == current["bolts"] - 24
     )
+
+
+def test_practice_keeps_current_progress(client):
+    c = client
+    h = auth(c, "Mira")
+    act(c, h, "travel", "robot.move(3)", project="world.0")
+    act(c, h, "boss", a.INTRO.replace("pass", "robot.shoot()"), project="intro")
+    before = c.get("/api/game", headers=h).json()["player"]
+    assert act(c, h, "tutorial", "robot.move(3)")["travel"]["arrived"]
+    assert (
+        act(c, h, "tutorialFight", a.INTRO.replace("pass", "robot.shoot()"))["match"][
+            "winner"
+        ]
+        == 0
+    )
+    assert c.get("/api/game", headers=h).json()["player"] == before

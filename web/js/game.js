@@ -186,9 +186,10 @@ function lobby() {
  <div class="rail east">${btn("nav:league", "Liga", "trophy")}${btn("nav:train", "Code", "code")}</div>
  <div class="nameplate">${C.robots[model][0]} · ${C.modes[mode][0]}</div></div>
  <div class="launch">${btn("options", "Auswahl", "steer")}${btn("quick", "Kämpfen", "arena", "primary fight")}</div>
- <div class="next">${G.bonus ? "+" + G.bonus + " Schrauben · " : ""}${C.quests[focusGoal] ? C.quests[focusGoal][0] + " · " + (P.daily.progress?.[focusGoal] || 0) + " / " + C.quests[focusGoal][1] : level() < 4 && !P.legacy ? "Noch " + (100 - (P.xp % 100)) + " XP bis " + ["", "zu den Tageszielen", "zum Shop", "zum Team"][level()] : "Training · " + (mode === "boss" ? "Titan" : C.coaches[coach][0])}</div>
+ <div class="next">${G.defenseCount ? btn("nav:team", "Verteidigung ansehen", "shield") : ""} ${G.bonus ? "+" + G.bonus + " Schrauben · " : ""}${C.quests[focusGoal] ? C.quests[focusGoal][0] + " · " + (P.daily.progress?.[focusGoal] || 0) + " / " + C.quests[focusGoal][1] : level() < 4 && !P.legacy ? "Noch " + (100 - (P.xp % 100)) + " XP bis " + ["", "zu den Tageszielen", "zum Shop", "zum Team"][level()] : "Training · " + (mode === "boss" ? "Titan" : C.coaches[coach][0])}</div>
  </section>`);
   G.bonus = 0;
+  G.defenseCount = 0;
   display($("#hero"), bot(model));
 }
 function options() {
@@ -230,7 +231,7 @@ function path(k) {
       `<p>Dein Rekord · ${P.best} Pokale. Freigeschaltete Arenen bleiben offen.</p>` +
         cells(
           C.arenas.map((x, j) => [[0, 40, 100][j], x]),
-          P.best,
+          P.legacy ? Math.max(P.best, 100) : P.best,
         ) +
         btn("nav:league", "Zur Liga", "arena", "primary"),
     );
@@ -327,7 +328,7 @@ function previewItem(k) {
   const price = P.items.includes(k) ? 0 : part ? part[2] : v.at(-1);
   modal(
     part ? v[1] : v[0],
-    `<div id="sample"></div><p>${{ scout: "Radar · robot.radar", cannon: "Ersetzt Laser durch robot.plasma()", jet: "Mehr Schub, höherer Verbrauch", tracks: "Mehr Schutz und Gewicht", shell: "Verstärkter Rumpf", sport: "Leichter Rumpf", battery: "Mehr Energie" }[k] || "Verändert das Aussehen."}</p>${btn("buy:" + k, on ? "Ablegen" : price ? "Kaufen · " + price + " Schrauben" : "Anlegen", "check", "primary", price > P.bolts ? "disabled" : "")}`,
+    `<div id="sample"></div><p>${{ scout: "Radar · robot.radar", cannon: "Ersetzt Laser durch robot.plasma()", jet: "Mehr Schub, höherer Verbrauch", tracks: "Mehr Schutz und Gewicht", shell: "Verstärkter Rumpf", sport: "Leichter Rumpf", battery: "Mehr Energie" }[k] || "Verändert das Aussehen."}</p>${btn("buy:" + k, on ? "Ablegen" : price ? "Kaufen · " + price + " Schrauben" : "Anlegen", "check", "primary", price > P.bolts || (!P.items.includes(k) && ["aurora", "sun"].includes(k)) ? "disabled" : "")}`,
   );
   display($("#sample"), d);
   dlg.onclose = () => {
@@ -336,7 +337,16 @@ function previewItem(k) {
     else closeStage();
   };
 }
-const emojis = ["", "👋", "👏", "🤖", "🏆"];
+const emojis = [
+  "",
+  "👋",
+  "👏",
+  "🤖",
+  "🏆",
+  "Gut gespielt!",
+  "Noch ein Duell?",
+  "Starkes Team!",
+];
 let friends;
 async function team(action = "view", target = 0, emoji = 0) {
   friends = await api("social", {
@@ -434,6 +444,7 @@ async function go(where = page) {
   if (page === "home") return lobby();
   if (page === "team") return team();
   if (page === "shop") return shop();
+  if (page === "tutorial" || page === "tutorialFight") return workshop("story");
   if (page === "garage") return garage();
   if (page === "progress") return progress();
   if (page === "account") return account();
@@ -572,7 +583,7 @@ async function account() {
      : ""
  }</section>`;
   }
-  shell(`<div class="headline"><h1>Konto</h1>${btn(P.passedIntro ? "nav:home" : "nav:story", "Zurück", "back")}${G.assignment ? btn("scope:class", "Klassenaufgabe", "school") : ""}${G.classroom || G.role === "teacher" || unlocked(4) ? btn("nav:team", "Einladungen", "user") : ""}${btn("logout", "Abmelden", "logout")}</div><div class="grid"><section class="panel pad stack"><h2>${e(G.username)}</h2><p>Auf den Ranglisten bist du <strong>${G.alias}</strong>.</p>
+  shell(`<div class="headline"><h1>Konto</h1>${btn(P.passedIntro ? "nav:home" : "nav:story", "Zurück", "back")}${G.assignment ? btn("scope:class", "Klassenaufgabe", "school") : ""}${G.classroom || G.role === "teacher" || unlocked(4) ? btn("nav:team", "Einladungen", "user") : ""}${P.passedIntro ? btn("nav:tutorial", "Tutorial wiederholen", "restart") : ""}${btn("logout", "Abmelden", "logout")}</div><div class="grid"><section class="panel pad stack"><h2>${e(G.username)}</h2><p>Auf den Ranglisten bist du <strong>${G.alias}</strong>.</p>
  ${G.classroom ? `<strong>Klasse · ${e(G.classroom.name)}</strong>${btn("leave", "Klasse verlassen", "school")}` : `<form id="join" class="row"><input name="code" placeholder="Klassen-Code" required><button>Klasse beitreten</button></form>`}
  <div class="row">${btn("key", "Rettungscode erstellen", "lock")}${btn("password", "Passwort ändern")}${btn("privacy", "Daten & Kontakt")}${btn("erase", "Konto löschen", "", "bad")}</div>
  <small>Auf geteilten Geräten nach dem Spielen abmelden.</small></section>${teaching}</div>`);
@@ -603,7 +614,10 @@ async function leagues() {
  ${board.rows.length ? "" : "<p>Noch keine Einreichungen für diese Aufgabe.</p>"}</article></div>`);
 }
 function workshop(kind) {
-  const w = P.world,
+  const practice = page === "tutorial" || page === "tutorialFight";
+  const w = practice
+      ? { stage: 0, pos: [0, 0, 0], pending: page === "tutorialFight" }
+      : P.world,
     s = C.story[w.stage],
     pending = kind === "story" && w.pending;
   if (pending) kind = "boss";
@@ -639,7 +653,7 @@ function workshop(kind) {
         ? "intro"
         : id + "." + m;
   const topic = travel ? s[3] : intro ? "Bedingungen" : "Strategie",
-    skill = P.concepts[topic] || 0;
+    skill = practice ? 0 : P.concepts[topic] || 0;
   const starter = travel
     ? s[4]
     : intro
@@ -654,6 +668,7 @@ function workshop(kind) {
     }),
     ...P.libs,
   };
+  if (practice) files = { "main.py": starter };
   current = "main.py";
   shared = Object.keys(P.libs);
   helped = P.helped.includes(project);
@@ -737,7 +752,7 @@ function workshop(kind) {
  ${exam ? "" : btn("debug", "Debugger", "bug")}
  ${weekly && P.qualified && (scope === "class" || week === G.weeks[0].week) ? btn("submit", "Einreichen", "upload") : ""}</div>
  <div id="debug"></div></article></section>`);
-  if (!P.passedIntro && page === "story") {
+  if (practice || (!P.passedIntro && page === "story")) {
     $(".workspace").classList.add("firstRun");
     $(".codebox").insertBefore($("#help"), $("#editor"));
   }
@@ -760,12 +775,19 @@ function workshop(kind) {
     preview({
       mode: "story",
       stage: w.stage,
-      cells: G.cells,
+      cells: practice
+        ? [
+            [0, 0],
+            [1, 0],
+            [2, 0],
+            [3, 0],
+          ]
+        : G.cells,
       goal: s.slice(-2),
-      designs: [bot("bolt")],
+      designs: [practice ? { model: "bolt" } : bot("bolt")],
       frames: [
         {
-          chips: G.chips,
+          chips: practice ? [] : G.chips,
           bots: [[...w.pos.slice(0, 2), (w.pos[2] * Math.PI) / 2, 100]],
           events: [],
         },
@@ -774,7 +796,7 @@ function workshop(kind) {
   } else {
     preview({
       mode: "garage",
-      designs: [bot(id)],
+      designs: [practice || fixed || exam ? { model: id } : bot(id)],
       frames: [{ bots: [[0, 0, 0, 1]], events: [] }],
     });
     $("#hud").innerHTML =
@@ -806,6 +828,7 @@ function switchFile(k) {
   tabs();
 }
 function changed() {
+  if (page === "tutorial" || page === "tutorialFight") return;
   dirty = true;
   $("#saved").textContent = "Geändert";
   clearTimeout(timer);
@@ -872,7 +895,7 @@ function replay(data, index = 0) {
   const r = data.travel || data.match.rounds[index],
     rounds = data.match?.rounds;
   if (data.travel) {
-    r.designs = [bot("bolt")];
+    r.designs = [page === "tutorial" ? { model: "bolt" } : bot("bolt")];
     helped = false;
   }
   $("#feedback").innerHTML = "";
@@ -938,7 +961,7 @@ function replay(data, index = 0) {
  ${data.trophyChange != null ? `<strong>${i("trophy")} ${data.trophyChange >= 0 ? "+" : ""}${data.trophyChange} · ${P.trophies} Pokale</strong>` : ""}
  ${data.found ? `<strong>Gefunden · ${e(data.found)}</strong>` : ""}
  ${reward ? `<div class="row"><strong>+${reward.xp} XP · +${reward.bolts} ${i("nut")}</strong>${reward.messages.length > 1 ? `<details><summary>${e(reward.messages.at(-1))} · +${reward.messages.length - 1}</summary>${e(reward.messages.slice(0, -1).join(" · "))}</details>` : e(reward.messages.join(""))}</div>` : ""}
- ${context?.kind === "boss" && project === "intro" && P.passedIntro ? btn("nav:home", "Zur Arena · Minze erhalten!", "arena", "primary") : !context && data.rating == null ? btn("nav:train", "Code verbessern", "code") + btn("nav:home", "Arena", "arena", "primary") : (data.travel && win) || (context?.kind === "boss" && win) ? btn("nav:story", P.world.pending ? "Zum Stationskampf" : "Weiter zur Welt", "flag", "primary") : data.travel ? btn("continue", "Ab hier neu schreiben", "code") : ""}
+ ${page === "tutorial" && win ? btn("nav:tutorialFight", "Zum Übungsduell", "arena", "primary") : page === "tutorialFight" ? btn("nav:home", "Zurück zur Arena", "arena", "primary") : context?.kind === "boss" && project === "intro" && P.passedIntro ? btn("nav:home", "Zur Arena · Minze erhalten!", "arena", "primary") : !context && data.rating == null ? btn("nav:train", "Code verbessern", "code") + btn("nav:home", "Arena", "arena", "primary") : (data.travel && win) || (context?.kind === "boss" && win) ? btn("nav:story", P.world.pending ? "Zum Stationskampf" : "Weiter zur Welt", "flag", "primary") : data.travel ? btn("continue", "Ab hier neu schreiben", "code") : ""}
  ${data.rating != null ? btn("nav:league", "Zur Rangliste", "trophy") : ""}</div>`;
       if ((data.travel || context?.kind === "boss") && win && $("#help")) {
         $$(".runrow button").forEach((el) => (el.disabled = true));
@@ -977,6 +1000,11 @@ async function execute(action, debug = false, opts = {}) {
     shell(
       `<div class="headline"><h1>Best of Three</h1>${btn("nav:league", "Liga", "back")}</div><article class="panel screen"><div class="scene"><div id="game"></div><div class="hud" id="hud"></div></div><div id="console"></div><div class="row" id="transport"></div><div class="pad" id="feedback"></div></article>`,
     );
+    replay(data);
+    return;
+  }
+  if (page === "tutorial" || page === "tutorialFight") {
+    const data = await api("play", { rev: P.rev, action: page, files });
     replay(data);
     return;
   }

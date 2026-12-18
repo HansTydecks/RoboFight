@@ -156,7 +156,8 @@ header .wallet {
   display: none;
 }
 .firstRun #editor,
-.firstRun .CodeMirror {
+.firstRun #editor .CodeMirror,
+.firstRun #editor:focus-within .CodeMirror {
   height: 165px;
   min-height: 0;
 }
@@ -270,7 +271,8 @@ header .wallet {
     font-size: 25px;
   }
   .firstRun #editor,
-  .firstRun #editor .CodeMirror {
+  .firstRun #editor .CodeMirror,
+  .firstRun #editor:focus-within .CodeMirror {
     height: 112px;
   }
   .firstRun #game {

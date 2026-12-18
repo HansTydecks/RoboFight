@@ -198,7 +198,7 @@ def install(app, db, current_user, alias, today):
                         sql("UPDATE pilots SET team=? WHERE uid=?", (v, u))
                     remove(v, u, "invite")
                 elif op == "emoji":
-                    require(friend and 1 <= b.emoji <= 4)
+                    require(friend and 1 <= b.emoji <= 7)
                     sql(
                         "UPDATE contacts SET msg=? WHERE uid=? AND peer=? AND kind='friend'",
                         (b.emoji, u, v),

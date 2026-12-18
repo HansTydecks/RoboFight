@@ -130,6 +130,7 @@ def install(app, db, current_user, teacher, own_class):
                 )
         return dict(
             bonus=bonus,
+            defenseCount=len(credits),
             **view(s, user),
             catalog=dict(
                 parts=g.PARTS,
@@ -285,6 +286,23 @@ def install(app, db, current_user, teacher, own_class):
             model in a.ROBOTS and mode in a.MODES and b.arena in range(3),
             "Ungültige Arena.",
         )
+        if op in ("tutorial", "tutorialFight"):
+            files = {"main.py": (b.files or {}).get("main.py", "")}
+            validate_files(files)
+            if op == "tutorial":
+                return dict(travel=run("travel", world=j.initial(), files=files))
+            return dict(
+                match=run(
+                    "play",
+                    designs=[
+                        g.build(s, "bolt", files, []),
+                        a.spec("nova", a.DUMMY, name=j.BOSSES[0]),
+                    ],
+                    mode="duel",
+                    intro=True,
+                    seed=1,
+                )
+            )
         if op == "train":
             g.check(
                 b.arena == 0 or s["legacy"] or s["best"] >= [0, 40, 100][b.arena],
