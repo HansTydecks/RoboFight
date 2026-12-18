@@ -8,12 +8,11 @@ const app = $("#app"),
   dlg = $("#dialog");
 const logo = `<div class="logo"><span>${i("bolt")}</span>ROBO<b>FIGHT</b></div>`;
 const nav = {
-  story: ["map", "Welt"],
-  train: ["arena", "Arena"],
-  league: ["trophy", "Liga"],
+  shop: ["nut", "Shop"],
   garage: ["wrench", "Garage"],
-  progress: ["medal", "Erfolge"],
-  account: ["user", "Konto"],
+  home: ["arena", "Arena"],
+  story: ["map", "Abenteuer"],
+  team: ["user", "Team"],
 };
 let token = sessionStorage.getItem("rf") || "",
   sound = true,
@@ -114,8 +113,11 @@ async function load() {
   P = G.player;
   C = G.catalog;
   if (week == null) week = G.weeks[0].week;
+  if (P.passedIntro && P.activeBot && P.owned[P.activeBot]) model = P.activeBot;
 }
 function clear() {
+  focusGoal = "";
+  friends = null;
   token = "";
   sessionStorage.removeItem("rf");
   closeStage();
@@ -158,11 +160,266 @@ function login(register = false) {
  ${register ? "" : btn("recover", "Passwort vergessen?", "", "link")}
  ${btn("privacy", "Daten & Kontakt", "", "link")}</form></div></main>`;
 }
+const level = () => 1 + Math.floor(P.xp / 100);
+const unlocked = (n) => P.legacy || level() >= n;
+const arenas = () =>
+  C.arenas.slice(0, P.legacy ? 3 : P.best >= 100 ? 3 : P.best >= 40 ? 2 : 1);
+function display(host, d) {
+  stage(
+    host,
+    {
+      mode: "garage",
+      arena,
+      designs: [d],
+      frames: [{ bots: [[0, 0, 0, 1]], events: [] }],
+    },
+    C,
+  );
+}
+function lobby() {
+  const n = P.days % 7 || 7;
+  shell(`<section class="hub">
+ <div class="paths">${btn("path:xp", "Level " + level(), "star")}${btn("path:rank", P.trophies + " Pokale", "trophy")}${btn("path:python", "Python", "code")}</div>
+ <div class="hangar"><div id="hero"></div>
+ <div class="place"><div class="eyebrow">ARENA 0${arena + 1}</div><h1>${C.arenas[arena]}</h1></div>
+ <div class="rail">${btn("calendar", "Tag " + n, "nut")}${unlocked(2) ? btn("missions", "Ziele", "flag") : ""}</div>
+ <div class="rail east">${btn("nav:league", "Liga", "trophy")}${btn("nav:train", "Code", "code")}</div>
+ <div class="nameplate">${C.robots[model][0]} · ${C.modes[mode][0]}</div></div>
+ <div class="launch">${btn("options", "Auswahl", "steer")}${btn("quick", "Kämpfen", "arena", "primary fight")}</div>
+ <div class="next">${G.bonus ? "+" + G.bonus + " Schrauben · " : ""}${C.quests[focusGoal] ? C.quests[focusGoal][0] + " · " + (P.daily.progress?.[focusGoal] || 0) + " / " + C.quests[focusGoal][1] : level() < 4 && !P.legacy ? "Noch " + (100 - (P.xp % 100)) + " XP bis " + ["", "zu den Tageszielen", "zum Shop", "zum Team"][level()] : "Training · " + (mode === "boss" ? "Titan" : C.coaches[coach][0])}</div>
+ </section>`);
+  G.bonus = 0;
+  display($("#hero"), bot(model));
+}
+function options() {
+  dlg.onclose = () => {
+    dlg.onclose = null;
+    if (page === "home") lobby();
+  };
+  modal(
+    "Dein Training",
+    `<div class="stack"><label>Roboter${select("Bot", owned(), model)}</label><label>Spielmodus${select("Modus", C.modes, mode)}</label><label>Ort${select("Arena", arenas(), arena)}</label><label>Gegner${select("Gegner", C.coaches, coach)}</label>${btn("close", "Fertig", "check", "primary")}</div>`,
+  );
+}
+function path(k) {
+  const cells = (list, n) =>
+    list
+      .map(
+        ([goal, label]) =>
+          `<div class="row step">${i(n >= goal ? "check" : "lock")} ${label}<strong class="right">${goal}</strong></div>`,
+      )
+      .join("");
+  if (k === "xp")
+    modal(
+      "Spielerlevel · " + level(),
+      bar(P.xp % 100, 100) +
+        cells(
+          [
+            [1, "Garage & Abenteuer"],
+            [2, "Tagesziele"],
+            [3, "Shop"],
+            [4, "Team"],
+          ],
+          P.legacy ? 4 : level(),
+        ) +
+        btn("nav:progress", "Meine Erfolge", "medal"),
+    );
+  if (k === "rank")
+    modal(
+      "Pokale · " + P.trophies,
+      `<p>Dein Rekord · ${P.best} Pokale. Freigeschaltete Arenen bleiben offen.</p>` +
+        cells(
+          C.arenas.map((x, j) => [[0, 40, 100][j], x]),
+          P.best,
+        ) +
+        btn("nav:league", "Zur Liga", "arena", "primary"),
+    );
+  if (k === "python")
+    modal(
+      "Python-Meisterschaft",
+      "<p>Zwei eigene Lösungen zu einem Thema aktivieren Impulsdüsen für deine eigenen Roboter.</p>" +
+        [...new Set([...C.story.map((x) => x[3]), ...Object.keys(P.concepts)])]
+          .map(
+            (x) =>
+              `<label class="step">${e(x)} ${bar(P.concepts[x] || 0, 4)}</label>`,
+          )
+          .join("") +
+        btn("nav:story", "Weiterlernen", "map"),
+    );
+}
+let focusGoal = "";
+function missions() {
+  const q = P.daily.progress || {};
+  modal(
+    "Deine Tagesziele",
+    `<p>Spiele einfach los. Alle Ziele zählen automatisch bis Mitternacht UTC.</p>` +
+      entries(C.quests)
+        .map(
+          ([k, [title, n, amount]]) =>
+            `<div class="step"><div class="row">${btn("pin:" + k, title, focusGoal === k ? "check" : "flag", focusGoal === k ? "active" : "")}<b class="right">${(q[k] || 0) >= n ? i("check") : "+" + amount + i("nut")}</b></div>${bar(q[k] || 0, n)} <small>${q[k] || 0} / ${n}</small></div>`,
+        )
+        .join(""),
+  );
+}
+function shop() {
+  shell(
+    `<div class="headline"><h1>Lacke & Extras</h1>${select("Bot", owned(), model)}</div><section class="cards">${entries(
+      {
+        ...C.skins,
+        ...C.hats,
+        ...Object.fromEntries(
+          entries(C.parts)
+            .filter(([, p]) => ["eyes", "trail", "gesture"].includes(p[0]))
+            .map(([k, p]) => [k, p.slice(1, 3)]),
+        ),
+      },
+    )
+      .map(
+        ([k, v]) =>
+          `<article class="panel pad stack"><h2><span class="dot" style="background:${v.length === 3 ? v[1] : "var(--gold)"}"></span> ${v[0]}</h2>${btn("preview:" + k, P.items.includes(k) ? "Anprobieren" : k === "sun" ? "Saison" : k === "aurora" ? "Solardach" : "Vorschau · " + v.at(-1), "eye")}</article>`,
+      )
+      .join("")}</section>`,
+  );
+}
+function parts() {
+  const slots = P.parts[model] || {},
+    stats = (kit) => {
+      const [mass, power, hp, cap] = [3, 4, 5, 6].map((n) =>
+        Object.values(kit).reduce((a, k) => a + C.parts[k][n], 0),
+      );
+      return [
+        40 + mass + " kg",
+        ((40 + power) / (40 + mass)).toFixed(2) + "× Schub",
+        C.robots[model][2] +
+          hp +
+          15 * Number(P.owned[model].includes("armor")) +
+          " HP",
+        100 + cap + " Energie",
+      ].join(" · ");
+    };
+  return (
+    `<h2>Modulbau</h2><strong>${stats(slots)}</strong>` +
+    entries(C.parts)
+      .map(([k, [slot, title, cost]]) => {
+        const next = { ...slots },
+          on = slots[slot] === k;
+        if (on) delete next[slot];
+        else next[slot] = k;
+        return btn(
+          "preview:" + k,
+          `<strong>${title} · ${on ? "Abbauen" : P.items.includes(k) ? "Einbauen" : cost + " Schrauben"}</strong><small>${stats(next)}</small>`,
+          "",
+          on ? "active" : "",
+        );
+      })
+      .join("")
+  );
+}
+function previewItem(k) {
+  const d = bot(model),
+    part = C.parts[k],
+    v = C.skins[k] || C.hats[k] || part;
+  const slot = part ? part[0] : C.skins[k] ? "skin" : "hat",
+    kit = part ? d.parts : d,
+    on = kit[slot] === k;
+  if (on) delete kit[slot];
+  else kit[slot] = k;
+  const price = P.items.includes(k) ? 0 : part ? part[2] : v.at(-1);
+  modal(
+    part ? v[1] : v[0],
+    `<div id="sample"></div><p>${{ scout: "Radar · robot.radar", cannon: "Ersetzt Laser durch robot.plasma()", jet: "Mehr Schub, höherer Verbrauch", tracks: "Mehr Schutz und Gewicht", shell: "Verstärkter Rumpf", sport: "Leichter Rumpf", battery: "Mehr Energie" }[k] || "Verändert das Aussehen."}</p>${btn("buy:" + k, on ? "Ablegen" : price ? "Kaufen · " + price + " Schrauben" : "Anlegen", "check", "primary", price > P.bolts ? "disabled" : "")}`,
+  );
+  display($("#sample"), d);
+  dlg.onclose = () => {
+    dlg.onclose = null;
+    if (page === "garage") garage();
+    else closeStage();
+  };
+}
+const emojis = ["", "👋", "👏", "🤖", "🏆"];
+let friends;
+async function team(action = "view", target = 0, emoji = 0) {
+  friends = await api("social", {
+    action,
+    target,
+    emoji,
+    code: val("#inviteCode") || "",
+  });
+  const f = friends;
+  const contact = ({ id, name, kind, msg, bot }) => {
+    const act = (op, label) => btn("social:" + op + ":" + id, label);
+    return `<div class="step"><h3>${name} ${emojis[msg]}</h3><div class="row">${
+      kind === "request"
+        ? act("accept", "Annehmen") + act("decline", "Ablehnen")
+        : kind === "invite"
+          ? act("join", "Team beitreten") + act("reject", "Ablehnen")
+          : (bot.model
+              ? btn("inspect:" + id, "Bot", "eye") +
+                btn("friendly:" + id, "Duell", "arena")
+              : "") +
+            (f.leader ? act("invite", "Ins Team") : "") +
+            emojis
+              .slice(1)
+              .map((x, n) => btn("social:emoji:" + id + ":" + (n + 1), x))
+              .join("") +
+            act("remove", "Entfernen")
+    }${act("block", "Blockieren")}${act("report", "Melden & blockieren")}</div></div>`;
+  };
+  shell(`<div class="headline"><h1>Dein Team</h1>${!P.passedIntro ? btn("nav:story", "Zurück", "back") : ""}${btn("nav:account", "Meine Klasse", "school")}</div><section class="grid"><article class="panel pad stack"><div class="eyebrow">DEIN FREUNDESCODE</div><div class="row"><h2>${f.code}</h2>${btn("social:renew", "Erneuern", "loop")}</div><small>Nur persönlich weitergeben. Anfragen gelten drei Tage.</small><div class="row"><input id="inviteCode" placeholder="Freundescode" maxlength="10">${btn("social:request", "Einladen", "user")}</div>
+ ${f.contacts.map(contact).join("")}
+ <h2>Mein Duellroboter</h2>${select("Bot", owned(), model)}
+ <p>Freunde dürfen gegen diese gespeicherte Version antreten. Dein Code bleibt privat.</p>
+ ${btn("share", f.shared ? "Version aktualisieren" : "Für Freunde freigeben", "upload")}${f.shared ? btn("social:unshare", "Freigabe beenden") : ""}</article>
+ <article class="panel pad stack"><h2>Teamturnier · heute</h2>${f.leader ? f.pupils.map((x) => btn("social:teacherInvite:" + x.id, x.name + " einladen", "school")).join("") : ""}${
+   f.team.length
+     ? `<p>Besiegt gemeinsam drei verschiedene Gegner pro Person als Tagesziel. Jedes Duell gegen denselben Gegner zählt pro Spieler einmal.</p>${bar(
+         f.team.reduce((n, x) => n + x.wins, 0),
+         3 * f.team.length,
+       )}${f.team.map((x) => `<div class="row">${x.name}<strong class="right">${x.wins} Siege</strong></div>`).join("")}${btn("social:leave", f.leader ? "Team auflösen" : "Team verlassen")}`
+     : btn("social:create", "Team gründen", "flag")
+ }
+ <h2>Verteidigung</h2><p>+ ${(P.daily.defenses?.length || 0) * 5} Schrauben heute · maximal 15</p>${f.recent.map((x) => btn("watch:" + x.id, x.day + " · " + x.name + " · " + (x.lost ? "durchgebrochen" : "abgewehrt"), "play")).join("") || "Noch keine Begegnung."}</article></section>`);
+}
+async function fast(action, target) {
+  const id = action === "train" ? mode : "duel",
+    project = model + "." + id;
+  const data = await api("play", {
+    rev: P.rev,
+    action,
+    model,
+    mode: id,
+    project,
+    files: { ...(P.drafts[project] || { "main.py": C.start }), ...P.libs },
+    shared: Object.keys(P.libs),
+    arena,
+    coach,
+    target,
+  });
+  sync(data);
+  if (action === "share") {
+    say("Duellversion gespeichert");
+    return team();
+  }
+  showMatch(data);
+}
+function showMatch(data) {
+  shell(
+    `<div class="headline"><h1>${C.modes[data.match.rounds[0].mode][0]}</h1>${btn("nav:home", "Arena", "back")}</div><article class="panel screen"><div class="scene"><div id="game"></div><div class="hud" id="hud"></div></div><div id="console"></div><div class="row" id="transport"></div><div class="pad" id="feedback"></div></article>`,
+  );
+  replay(data);
+}
+
 function shell(content) {
   app.innerHTML = `<header>${logo}<nav>${entries(nav)
+    .filter(
+      ([k]) =>
+        P.passedIntro &&
+        (k !== "shop" || unlocked(3)) &&
+        (k !== "team" || unlocked(4)),
+    )
     .map(([k, [ic, t]]) => btn("nav:" + k, t, ic, page === k ? "active" : ""))
     .join("")}</nav>
- <div class="wallet"><span>${i("star")} Lv. <b id="level">${1 + Math.floor(P.xp / 100)}</b></span><span>${i("nut")}<b id="coins">${P.bolts}</b></span>${btn("sound", "", sound ? "sound" : "mute", "", 'aria-label="Ton umschalten"')}</div></header>
+ <div class="wallet">${btn("nav:account", "", "user", "", "aria-label=Konto")}<span>${i("star")} Lv. <b id="level">${1 + Math.floor(P.xp / 100)}</b></span><span>${i("nut")}<b id="coins">${P.bolts}</b></span>${btn("sound", "", sound ? "sound" : "mute", "", 'aria-label="Ton umschalten"')}</div></header>
  <main>${content}</main>`;
 }
 async function go(where = page) {
@@ -172,7 +429,11 @@ async function go(where = page) {
   viewer = ed = context = runData = null;
   dirty = false;
   page = where;
+  if (page !== "garage" && !P.owned[model]) model = "bolt";
   window.scrollTo(0, 0);
+  if (page === "home") return lobby();
+  if (page === "team") return team();
+  if (page === "shop") return shop();
   if (page === "garage") return garage();
   if (page === "progress") return progress();
   if (page === "account") return account();
@@ -185,7 +446,7 @@ function owned() {
   );
 }
 function bot(id) {
-  return { model: id, ...P.equipped[id] };
+  return { model: id, ...P.equipped[id], parts: { ...P.parts[id] } };
 }
 function garage() {
   const [name, color, hp, speed, rarity, cost] = C.robots[model],
@@ -219,7 +480,7 @@ function garage() {
  <section class="grid"><div class="panel display"><div id="showcase"></div><div class="pad stack"><div class="row"><h2 style="color:${color}">${name}</h2><strong>${rarity}</strong><span class="right">${i("heart")} ${hp} · ${i("turbo")} ${speed}</span></div>
  <label>Meisterschaft ${Math.floor(points / 150) + 1} · ${points % 150} / 150 XP ${bar(points % 150, 150)}</label>
  ${owns ? btn("nav:train", "Programmieren", "code", "primary") : btn("buy:" + model, `Freischalten · ${cost}`, "nut", "primary")}</div></div>
- <div class="panel pad stack"><h2>Technikbaum</h2><p>Die Teile gelten für ${name} im Training und in der offenen Liga.</p>
+ <div class="panel pad stack">${owns ? parts() : ""}<h2>Technikbaum</h2><p>Die Teile gelten für ${name} im Training und in der offenen Liga.</p>
  ${["motor", "armor", "cell"]
    .map(
      (k) =>
@@ -241,7 +502,7 @@ function garage() {
          .join("<span>›</span>")}</div>`,
    )
    .join("")}
- <h2>Lacke & Extras</h2><div class="row">${items(C.skins)}${items(C.hats)}</div></div></section>`);
+ <details><summary>Lacke & Extras</summary><div class="row">${items(C.skins)}${items(C.hats)}</div></details></div></section>`);
   stage(
     $("#showcase"),
     {
@@ -311,7 +572,7 @@ async function account() {
      : ""
  }</section>`;
   }
-  shell(`<div class="headline"><h1>Konto</h1>${btn("logout", "Abmelden", "logout")}</div><div class="grid"><section class="panel pad stack"><h2>${e(G.username)}</h2><p>Auf den Ranglisten bist du <strong>${G.alias}</strong>.</p>
+  shell(`<div class="headline"><h1>Konto</h1>${btn(P.passedIntro ? "nav:home" : "nav:story", "Zurück", "back")}${G.assignment ? btn("scope:class", "Klassenaufgabe", "school") : ""}${G.classroom || G.role === "teacher" || unlocked(4) ? btn("nav:team", "Einladungen", "user") : ""}${btn("logout", "Abmelden", "logout")}</div><div class="grid"><section class="panel pad stack"><h2>${e(G.username)}</h2><p>Auf den Ranglisten bist du <strong>${G.alias}</strong>.</p>
  ${G.classroom ? `<strong>Klasse · ${e(G.classroom.name)}</strong>${btn("leave", "Klasse verlassen", "school")}` : `<form id="join" class="row"><input name="code" placeholder="Klassen-Code" required><button>Klasse beitreten</button></form>`}
  <div class="row">${btn("key", "Rettungscode erstellen", "lock")}${btn("password", "Passwort ändern")}${btn("privacy", "Daten & Kontakt")}${btn("erase", "Konto löschen", "", "bad")}</div>
  <small>Auf geteilten Geräten nach dem Spielen abmelden.</small></section>${teaching}</div>`);
@@ -326,7 +587,7 @@ async function leagues() {
     archive = scope === "world" && week !== G.weeks[0].week,
     own = board.rows.find((r) => r.mine),
     record = P.records["world-" + week + "-" + league];
-  shell(`<div class="headline"><h1>Arenaliga</h1><div class="row">${btn("scope:world", "Weltweit", "trophy", scope === "world" ? "active" : "")}${btn("scope:class", "Klasse", "school", scope === "class" ? "active" : "", G.assignment ? "" : "disabled")}</div></div>
+  shell(`<div class="headline"><h1>Arenaliga</h1>${!P.passedIntro ? btn("nav:story", "Zurück", "back") : ""}<div class="row">${btn("scope:world", "Weltweit", "trophy", scope === "world" ? "active" : "")}${btn("scope:class", "Klasse", "school", scope === "class" ? "active" : "", G.assignment ? "" : "disabled")}</div></div>
  <div class="grid"><article class="panel pad stack"><div class="row">${btn("league:code", "Programmierliga", "code", league === "code" ? "active" : "")}${btn("league:open", "Offene Liga", "wrench", league === "open" ? "active" : "")}</div>
  ${scope === "world" ? select("Woche", Object.fromEntries(G.weeks.map((w, n) => [w.week, (n ? "Archiv" : "Aktuell") + " · " + w.start + " · " + C.modes[w.mode][0]])), week) : `<strong>${e(G.classroom.name)} · bis ${t.end}</strong>`}
  <h2>${C.modes[t.mode][0]}</h2><p>${C.modes[t.mode][1]}</p>
@@ -334,7 +595,7 @@ async function leagues() {
  <p>${archive ? "Das Ergebnis der Woche steht fest. Deinen persönlichen Rekord kannst du weiter verbessern." : "Zwei Siege entscheiden die Serie. Der Modus bleibt, die Arena wechselt."}</p>
  ${record && scope === "world" ? `<strong>Dein Rekord · ${record.score}</strong>${btn("record:" + record.version, "Lösung ansehen", "book")}` : ""}
  ${btn("weekly", "Strategie entwickeln", "code", "primary")}
- ${own ? btn("record:" + own.version, "Einreichung #" + own.version, "lock") : ""}
+ ${own && !archive ? btn("revoke", "Freigabe zurückziehen", "cross") : ""}${own ? btn("record:" + own.version, "Einreichung #" + own.version, "lock") : ""}
  ${archive ? "" : P.qualified ? btn("ranked", "Gewertete Serie", "arena", "", own ? "" : "disabled") : btn("exam", "Programmierprüfung starten", "lock")}
  <small>${!P.qualified ? "Bestehe drei Aufgaben mit einem eigenen Programm. " : ""}${!G.assignment ? "Für die Klassenliga brauchst du eine aktive Klassenaufgabe." : ""}</small></article>
  <article class="panel pad stack"><div class="eyebrow">${archive ? "ARCHIV" : scope === "class" ? "KLASSE" : "WELTWEIT"}</div><h2>Rangliste</h2><table><tr><th>#</th><th>Spieler</th><th>Siege</th><th>Elo</th></tr>
@@ -405,7 +666,7 @@ function workshop(kind) {
         ? C.bosses[w.stage]
         : C.modes[m][0];
   const subtitle = travel
-    ? `${s[1]} · ${w.complete ? "Das Netz ist wieder online! Erkunde die Welt mit Python." : s[2]}`
+    ? `${s[1]} · ${w.complete ? "Weltmeister! Erkunde die Welt mit Python." : s[2]}`
     : exam
       ? "Schreibe ein Programm für alle drei Tests. Erreiche zwei Tore, sammle drei Kristalle und verursache 50 Schaden im Duell."
       : intro
@@ -448,7 +709,7 @@ function workshop(kind) {
           ? "STATIONSKAMPF"
           : "FREIES TRAINING";
   shell(`<div class="headline"><div><div class="eyebrow">${label} · ${topic}</div><h1>${title}</h1></div>
- <div class="row">${kind === "train" ? select("Modus", C.modes, m) + select("Arena", C.arenas, arena) + (m === "boss" ? "" : select("Gegner", C.coaches, coach)) : ""}
+ <div class="row">${kind === "train" ? select("Modus", C.modes, m) + select("Arena", arenas(), arena) + (m === "boss" ? "" : select("Gegner", C.coaches, coach)) : ""}
  ${!fixed && !travel && !exam && !intro ? select("Bot", owned(), id) : ""}
  ${fixed ? `<strong>${preset(task)}</strong>` : ""}${weekly || exam ? btn("nav:league", "Liga", "back") : ""}</div></div>
  <section class="workspace"><article class="panel screen">
@@ -476,6 +737,10 @@ function workshop(kind) {
  ${exam ? "" : btn("debug", "Debugger", "bug")}
  ${weekly && P.qualified && (scope === "class" || week === G.weeks[0].week) ? btn("submit", "Einreichen", "upload") : ""}</div>
  <div id="debug"></div></article></section>`);
+  if (!P.passedIntro && page === "story") {
+    $(".workspace").classList.add("firstRun");
+    $(".codebox").insertBefore($("#help"), $("#editor"));
+  }
   $(".codebox").insertBefore($(".runrow"), $(".extra"));
   context.cards = cards;
   context.starter = starter;
@@ -654,7 +919,9 @@ function replay(data, index = 0) {
         ? `${e(err.at?.join(" · "))} – ${e(err.message)}`
         : data.travel
           ? win
-            ? "Station erreicht!"
+            ? r.stage === 0
+              ? "Ich kann wieder fahren!"
+              : "Station erreicht!"
             : "Bolt wartet auf deinen nächsten Befehl."
           : (win
               ? "Gewonnen!"
@@ -668,8 +935,10 @@ function replay(data, index = 0) {
  ${r.stats ? `<small>${r.mode === "boss" ? "Team mit " + e(r.designs[2].name) + " · " : ""}${r.name} · ${r.stats.damage} Schaden · ${r.stats.spent} Energie verbraucht · ${r.stats.travel} m</small>` : ""}
  ${data.rating != null ? `<strong>Elo ${data.rating >= 0 ? "+" : ""}${data.rating}</strong>` : ""}
  ${data.score != null ? `<strong>Training · ${data.score} Punkte</strong>` : ""}
- ${reward ? `<div class="row"><strong>+${reward.xp} XP · +${reward.bolts} ${i("nut")}</strong><small>${reward.messages.join(" · ")}</small></div>` : ""}
- ${(data.travel && win) || (context?.kind === "boss" && win) ? btn("nav:story", P.world.pending ? "Zum Stationskampf" : "Weiter zur Welt", "flag", "primary") : data.travel ? btn("continue", "Ab hier neu schreiben", "code") : ""}
+ ${data.trophyChange != null ? `<strong>${i("trophy")} ${data.trophyChange >= 0 ? "+" : ""}${data.trophyChange} · ${P.trophies} Pokale</strong>` : ""}
+ ${data.found ? `<strong>Gefunden · ${e(data.found)}</strong>` : ""}
+ ${reward ? `<div class="row"><strong>+${reward.xp} XP · +${reward.bolts} ${i("nut")}</strong>${reward.messages.length > 1 ? `<details><summary>${e(reward.messages.at(-1))} · +${reward.messages.length - 1}</summary>${e(reward.messages.slice(0, -1).join(" · "))}</details>` : e(reward.messages.join(""))}</div>` : ""}
+ ${context?.kind === "boss" && project === "intro" && P.passedIntro ? btn("nav:home", "Zur Arena · Minze erhalten!", "arena", "primary") : !context && data.rating == null ? btn("nav:train", "Code verbessern", "code") + btn("nav:home", "Arena", "arena", "primary") : (data.travel && win) || (context?.kind === "boss" && win) ? btn("nav:story", P.world.pending ? "Zum Stationskampf" : "Weiter zur Welt", "flag", "primary") : data.travel ? btn("continue", "Ab hier neu schreiben", "code") : ""}
  ${data.rating != null ? btn("nav:league", "Zur Rangliste", "trophy") : ""}</div>`;
       if ((data.travel || context?.kind === "boss") && win && $("#help")) {
         $$(".runrow button").forEach((el) => (el.disabled = true));
@@ -779,6 +1048,15 @@ function manual() {
      ]
    : [
        [
+         "robot.installed('plasma') · robot.ready('plasma')",
+         "Eingebaut? Einsatzbereit? Prüfe beides getrennt.",
+       ],
+       ["robot.plasma()", "Plasmakanone abfeuern. Braucht 16 Energie."],
+       [
+         "robot.mass · robot.capacity · robot.radar",
+         "Masse, Batteriekapazität und vorausberechnete Gegnerpositionen mit Radarkopf.",
+       ],
+       [
          "def update(robot):",
          "Darunter stehen eingerückt die Entscheidungen deines Bots.",
        ],
@@ -861,6 +1139,55 @@ async function dispatch(a) {
   document.body.classList.add("busy");
   try {
     const [op, k] = a.split(":");
+    if (op === "quick") return await fast("train");
+    if (op === "options") return options();
+    if (op === "path") return path(k);
+    if (op === "preview") return previewItem(k);
+    if (op === "pin") {
+      focusGoal = focusGoal === k ? "" : k;
+      dlg.close();
+      lobby();
+      return;
+    }
+    if (op === "missions") return missions();
+    if (op === "calendar")
+      return modal(
+        "Dein Kalender",
+        "<p>Deine Schrauben sind schon gutgeschrieben. Pausen kosten dich nichts.</p>" +
+          C.calendar
+            .map(
+              (n, j) =>
+                `<div class="row step">Tag ${j + 1} ${j === (P.days - 1) % 7 ? "· Heute" : ""}<strong class="right">+${n} ${i("nut")}</strong></div>`,
+            )
+            .join(""),
+      );
+    if (op === "social") {
+      const [, action, id, em] = a.split(":");
+      await team(action, +id || 0, +em || 0);
+      if (action === "request") say("Anfrage verschickt");
+      return;
+    }
+    if (op === "inspect") {
+      const c = friends.contacts.find(
+        (x) => x.id === +k && x.kind === "friend",
+      );
+      modal(c.name, '<div id="sample"></div>');
+      display($("#sample"), c.bot);
+      dlg.onclose = () => {
+        dlg.onclose = null;
+        closeStage();
+      };
+      return;
+    }
+    if (op === "share" || op === "friendly") {
+      if (op === "friendly") mode = "duel";
+      return await fast(op, +k || 0);
+    }
+    if (op === "watch") return showMatch({ match: await api("defense/" + k) });
+    if (op === "revoke") {
+      sync(await api("play", { rev: P.rev, action: op, scope, league, week }));
+      return await go("league");
+    }
     if (op === "tools") $(".extra").classList.toggle("expand");
     sfx("click");
     if (op === "close") dlg.close();
@@ -924,7 +1251,8 @@ async function dispatch(a) {
       });
       sync(data);
       sfx("unlock");
-      garage();
+      if (dlg.open) dlg.close();
+      else garage();
     }
     if (op === "scope" || op === "league") {
       if (op === "scope") scope = k;
@@ -1081,7 +1409,7 @@ document.addEventListener("submit", async (ev) => {
       token = r.token;
       sessionStorage.setItem("rf", token);
       await load();
-      await go("story");
+      await go(P.passedIntro ? "home" : "story");
     } else if (f.id === "file") {
       const name = body.name;
       if (
@@ -1138,6 +1466,9 @@ document.addEventListener("change", async (ev) => {
     if (id === "Arena") arena = +value;
     if (id === "Woche") week = +value;
     if (id === "Klasse") teacherClass = +value;
+    if (page === "home" && dlg.open) {
+      return;
+    }
     if (id === "Bot" && context?.kind === "weekly") workshop("weekly");
     else await go();
   } catch (err) {
@@ -1162,7 +1493,7 @@ window.addEventListener("beforeunload", (ev) => {
 });
 if (token)
   load()
-    .then(() => go())
+    .then(() => go(P.passedIntro ? "home" : "story"))
     .catch((err) => {
       login();
       say(err.message);

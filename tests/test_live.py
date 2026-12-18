@@ -117,7 +117,11 @@ def test_leagues(client, monkeypatch):
     r = act(c, h, "ranked")
     assert all(not any(rd["faults"]) for rd in r["match"]["rounds"])
     board = c.get("/api/board", headers=h).json()
-    assert len(board["rows"]) == 2 and all(r["games"] == 1 for r in board["rows"])
+    assert len(board["rows"]) == 2 and sorted(r["games"] for r in board["rows"]) == [
+        0,
+        1,
+    ]
+    assert next(r for r in board["rows"] if not r["mine"])["rating"] == 1000
     assert "Orion" not in str(board)
     week = game.week()
     monkeypatch.setattr(game, "week", lambda: week + 1)
@@ -228,3 +232,121 @@ def test_ranked_class_and_open(client):
             for rnd in r["rounds"]
         )
     assert c.get("/api/board", headers=h).json()["rows"] == []
+
+
+def test_migration_calendar_and_thresholds(monkeypatch):
+    s = game.fresh()
+    s.update(xp=175, bolts=12, drafts={"bolt.duel": {"main.py": a.START}})
+    game.upgrade(s)
+    assert s["passedIntro"] and s["legacy"]
+    assert game.login_bonus(s) == 8
+    game.upgrade(s)
+    assert game.login_bonus(s) == 0
+    assert s["days"] == 1 and s["bolts"] == 20
+    s["trophies"] = 90
+    monkeypatch.setattr(game, "today", lambda: game.EPOCH + game.timedelta(days=5001))
+    assert game.login_bonus(s) == 12 and s["trophies"] == 90
+    assert s["drafts"]["bolt.duel"]["main.py"] == a.START
+    stats = dict(damage=100, spent=60, travel=15, points=2, hp=78)
+    r = game.reward(
+        s, "bolt", "duel", s["drafts"]["bolt.duel"], True, True, stats=stats
+    )
+    assert game.QUESTS["hurt"][0] in r["messages"]
+    assert (
+        game.QUESTS["hurt"][0]
+        not in game.reward(
+            s, "bolt", "duel", s["drafts"]["bolt.duel"], True, True, stats=stats
+        )["messages"]
+    )
+
+
+def test_modules_and_programming_league():
+    s = game.fresh()
+    s["bolts"] = 500
+    files = {
+        "main.py": "def update(robot):\n    robot.move_forward()\n    robot.shoot()"
+    }
+    base = game.build(s, "bolt", files)
+    for k in ("shell", "cannon", "battery", "scout"):
+        game.equip(s, "bolt", k)
+    heavy = game.build(s, "bolt", files)
+    assert heavy["mass"] > base["mass"] and heavy["capacity"] == 160
+    assert "parts" not in game.build(s, "bolt", files, [])
+
+    def duel(d):
+        return a.play([d, a.spec("nova", a.DUMMY)], "duel", 34, limit=5, intro=True)[
+            "rounds"
+        ][0]
+
+    assert (
+        0
+        < duel(heavy)["frames"][8]["bots"][0][0]
+        < duel(base)["frames"][8]["bots"][0][0]
+    )
+    assert duel(heavy)["stats"]["damage"] == 0
+    heavy["files"] = {
+        "main.py": files["main.py"].replace(
+            "robot.shoot()",
+            "if robot.installed('plasma') and robot.ready('plasma'):\n        robot.plasma()",
+        )
+    }
+    assert duel(heavy)["stats"]["damage"] > 0
+    game.equip(s, "bolt", "cannon")
+    assert heavy["parts"]["weapon"] == "cannon" and "weapon" not in s["parts"]["bolt"]
+    assert s["bolts"] == 300
+
+
+def test_social_privacy_and_limits(client):
+    c = client
+    h = auth(c, "Mars")
+    h2 = auth(c, "Juno")
+    h3 = auth(c, "Callisto")
+
+    def social(who, action="view", **data):
+        r = c.post("/api/social", headers=who, json=dict(action=action, **data))
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    code = social(h2)["code"]
+    social(h, "request", code=code)
+    guest = social(h2)["contacts"][0]["id"]
+    social(h2, "accept", target=guest)
+    peer = social(h)["contacts"][0]["id"]
+    social(h, "create")
+    social(h, "invite", target=peer)
+    assert len(social(h2, "join", target=guest)["team"]) == 2
+    act(c, h2, "share")
+    act(c, h3, "friendly", target=peer, status=400)
+    before = c.get("/api/game", headers=h2).json()["player"]
+    for _ in range(2):
+        act(c, h, "friendly", target=peer, debug=True)
+    view = social(h2)
+    assert len(view["recent"]) == 2
+    url = "/api/defense/" + str(view["recent"][0]["id"])
+    assert c.get(url, headers=h3).status_code == 404
+    replay = c.get(url, headers=h2).json()["rounds"][0]
+    assert not replay["trace"] and "files" not in replay["designs"][0]
+    assert "output" not in replay["frames"][0]
+    assert (
+        c.get("/api/game", headers=h2).json()["player"]["bolts"] == before["bolts"] + 5
+    )
+    assert c.get("/api/game", headers=h2).json()["bonus"] == 0
+    social(h2, "unshare")
+    act(c, h, "friendly", target=peer, status=400)
+    social(h2, "block", target=guest)
+    assert not social(h)["contacts"]
+
+
+def test_day_bonus_and_duplicate_purchase(client):
+    c = client
+    h = auth(c, "Bright")
+    data = c.get("/api/game", headers=h).json()
+    assert data["bonus"] == 8 and c.get("/api/game", headers=h).json()["bonus"] == 0
+    act(c, h, "train")
+    current = c.get("/api/game", headers=h).json()["player"]
+    assert current["bolts"] >= 24
+    act(c, h, "equip", item="amber")
+    act(c, h, "equip", rev=current["rev"], item="amber", status=409)
+    assert (
+        c.get("/api/game", headers=h).json()["player"]["bolts"] == current["bolts"] - 24
+    )

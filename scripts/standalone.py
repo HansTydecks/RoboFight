@@ -32,7 +32,7 @@ def package(target):
                     "stage.js",
                 ):
                     continue
-                if rel.startswith("web/css/") and path.name != "game.css":
+                if rel.startswith("web/css/") and path.name not in ("game.css","pilot.css"):
                     continue
                 if folder == "server" and path.suffix not in (".py", ".txt"):
                     continue

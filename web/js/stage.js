@@ -146,12 +146,13 @@ function batch(g) {
   }
 }
 function robot(parent, d, cat, team) {
-  const model = d.model,
+  const parts = d.parts || {},
+    model = d.model,
     atlas = model === "atlas",
     nova = model === "nova",
     io = model === "io";
   const paint = cat.skins[d.skin]?.[1] || cat.robots[model][1],
-    led = team ? 0xff6480 : cyan;
+    led = parts.eyes ? gold : team ? 0xff6480 : cyan;
   const root = group(parent),
     body = group(root),
     head = group(body, 0, 1.42, 0);
@@ -223,7 +224,25 @@ function robot(parent, d, cat, team) {
       pi / 2;
     const foot = group(body, s * 0.294, 0.295, 0);
     feet.push(foot);
-    if (nova || atlas) {
+    if (parts.body === "shell")
+      box(arm, steel, 0, 0.12, 0, 0.56, 0.26, 0.66, 0.08);
+    if (parts.body === "sport")
+      box(body, paint, s * 0.58, 0.92, -0.5, 0.7, 0.1, 0.31, 0.03).rotation.z =
+        s * 0.48;
+    if (parts.weapon) {
+      drum(arm, ink, 0, -0.4, 0.42, 0.22, 0.52).rotation.x = pi / 2;
+      drum(arm, 0xff6699, 0, -0.4, 0.69, 0.15, 0.06, true).rotation.x = pi / 2;
+    }
+    if (parts.battery) drum(body, gold, s * 0.36, 1, -0.65, 0.16, 0.85);
+    if (parts.drive === "tracks") {
+      box(foot, ink, s * 0.18, -0.045, 0, 0.45, 0.48, 1.28, 0.17);
+      for (let j = -1; j < 2; j++)
+        drum(foot, paint, s * 0.41, -0.04, j * 0.38, 0.15, 0.06).rotation.z =
+          pi / 2;
+    } else if (parts.drive === "jet") {
+      drum(foot, steel, s * 0.12, 0.02, 0, 0.25, 0.32);
+      ring(foot, cyan, s * 0.12, -0.14, 0, 0.21, 0.05);
+    } else if (nova || atlas) {
       for (let side of [-1, 1]) {
         drum(foot, ink, s * 0.16, 0.01, side * 0.26, 0.295, 0.36).rotation.z =
           pi / 2;
@@ -285,8 +304,23 @@ function robot(parent, d, cat, team) {
         0.164,
       );
   }
+  if (parts.head) {
+    drum(head, ink, 0, 0.77, 0, 0.046, 0.53);
+    const dish = group(head, 0, 1.02, 0);
+    dish.rotation.x = 0.93;
+    drum(dish, steel, 0, 0, 0, 0.35, 0.08);
+    drum(dish, led, 0, 0.05, 0, 0.25, 0.045, true);
+  }
   let boost = group(body, 0, 0.75, -0.53);
-  for (let i of [-1, 1]) gem(boost, cyan, i * 0.18, 0, -0.21, 0.17).scale.z = 3;
+  for (let i of [-1, 1])
+    gem(
+      boost,
+      parts.trail ? 0xc07cff : cyan,
+      i * 0.18,
+      0,
+      -0.21,
+      0.17,
+    ).scale.z = 3;
   head.scale.setScalar(atlas ? 0.88 : 1);
   return {
     root,
@@ -307,7 +341,7 @@ function robot(parent, d, cat, team) {
           (foot, i) => (foot.position.z = (i ? 1 : -1) * 0.178 * wave),
         );
       shield.visible = !!protect;
-      boost.visible = !!turbo;
+      boost.visible = !!turbo || (!!parts.trail && (moving || !team));
     },
   };
 }
@@ -470,7 +504,59 @@ export function stage(
     danger,
     clock = 0,
     previous = -1;
+  let spin = 0;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  host.onpointermove = null;
+  host.onpointerdown = null;
   if (garage) {
+    host.onpointerdown = (ev) => host.setPointerCapture(ev.pointerId);
+    host.onpointermove = (ev) => {
+      if (host.hasPointerCapture(ev.pointerId)) spin += ev.movementX * 0.015;
+    };
+    for (let s of [-1, 1]) {
+      for (let j = 0; j < 12; j++) {
+        const x = s * (1.15 + j * 0.62),
+          h = 1.6 + Math.sin(j * 4) * 0.64;
+        box(decor, 0x102343, x, 0, -3, 0.58, h * 2, 0.68, 0.055);
+        box(
+          decor,
+          j % 3 ? paint : gold,
+          x,
+          h - 0.14,
+          -2.64,
+          0.36,
+          0.045,
+          0.02,
+          0,
+          true,
+        );
+        for (let n = 0; n < 3; n++)
+          box(
+            decor,
+            paint,
+            x,
+            h - 0.4 - n * 0.23,
+            -2.64,
+            0.07,
+            0.07,
+            0.03,
+            0,
+            true,
+          );
+      }
+      box(
+        decor,
+        paint,
+        s * 2.35,
+        0.8,
+        -1.7,
+        0.08,
+        4,
+        0.08,
+        0,
+        true,
+      ).rotation.z = -s * 0.32;
+    }
     drum(decor, ink, 0, -0.34, 0, 1.86, 0.62);
     drum(decor, steel, 0, -0.065, 0, 1.69, 0.105);
     for (let i = 0; i < 3; i++)
@@ -501,6 +587,21 @@ export function stage(
       if (x % 3 === 0) drum(decor, steel, x, -2, z, 0.305, 3.8);
     }
     scenery(decor, origin[0] + 2, 0, paint);
+    if (r.stage === 0) {
+      for (let j = 0; j < 14; j++) {
+        const x = (j % 7) * 1.12 - 2,
+          z = j < 7 ? -1.65 : 2.5;
+        const heap = group(decor, x, -0.89 + Math.sin(j) * 0.29, z);
+        heap.rotation.y = j * 0.6;
+        box(heap, j % 2 ? 0xa64e25 : 0xcc7733, 0, 0, 0, 0.91, 0.85, 0.85, 0.07);
+        for (let l of [-1, 1])
+          box(heap, ink, l * 0.32, 0, 0, 0.07, 0.87, 0.89, 0.02);
+        drum(heap, ink, 0, 0.56, 0, 0.35, 0.27);
+        drum(heap, steel, 0, 0.71, 0, 0.17, 0.04);
+        if (j % 3 === 0)
+          box(heap, gold, 0, 0.16, 0.45, 0.3, 0.07, 0.04, 0, true);
+      }
+    }
     for (let x = -6; x < 88; x += 3) {
       if (!low || Math.abs(x - origin[0]) < 12) {
         box(decor, 0x3287a3, x, -5.27, 0, 3.01, 0.22, 14);
@@ -707,11 +808,19 @@ export function stage(
       root.visible = hp > 0;
       root.position.set(mix(x, b[0]), 0, mix(z, b[1]));
       root.rotation.y = garage
-        ? -0.44 + 0.35 * Math.sin(time * 0.8)
+        ? spin - 0.34 + (calm ? 0 : 0.28 * Math.sin(time * 0.8))
         : pi / 2 - angle;
       root.scale.setScalar(
         garage ? 1 : story ? 0.63 : r.mode === "boss" && i === 1 ? 1.12 : 0.84,
       );
+      if (
+        !calm &&
+        r.designs[i].parts?.gesture &&
+        (garage || (finished && r.winner === i % 2))
+      ) {
+        root.position.y += Math.abs(Math.sin(time * 5)) * 0.14;
+        root.rotation.z = Math.sin(time * 5) * 0.11;
+      }
       if (bars[i]) {
         const { g, hp: meter } = bars[i];
         g.visible = root.visible;

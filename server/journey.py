@@ -7,9 +7,9 @@ from .program import Project
 # The spine joins consecutive rooms at (8*i, 0). Side routes are walkable too.
 STORY = [
     (
-        "Werkstatt",
+        "Schrottplatz",
         "Pip",
-        "Das Licht ist aus! Bring Bolt zum gelben Kern. Ich öffne dir dann den Weg zum Übungsring.",
+        "Hier liegt ein kleiner Roboter im Schrott. Sein Antrieb flackert. Ergänze einen Schritt bis zum gelben Ladekern!",
         "Befehle",
         "robot.move()\nrobot.move()",
         "Jedes move() fährt einen Schritt nach vorn.",
@@ -17,7 +17,7 @@ STORY = [
         0,
     ),
     (
-        "Schrottplatz",
+        "Alte Presse",
         "Pip",
         "Der Ring ist wieder hell. In der alten Presse steckt ein Sender. Folge dem Weg um die Ecke.",
         "Drehen",
@@ -107,9 +107,9 @@ STORY = [
         0,
     ),
     (
-        "Netzkern",
+        "Weltmeisterschaft",
         "Pip",
-        "Der Titan schläft unter der Stadt. Aktiviere die letzte Leitung und stabilisiere den Kern im Team.",
+        "Das Finale! Fahre ins Stadion und besiege mit deinem Team den Titanen.",
         "Strategie",
         "def update(robot):\n    if robot.front_is_clear():\n        robot.move()\n    else:\n        robot.turn_left()",
         "Du kannst Entscheidungen über mehrere Aufrufe mit global speichern.",

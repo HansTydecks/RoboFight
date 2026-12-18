@@ -89,6 +89,8 @@ def install_accounts(app, db, current_user, hash_pw):
             sql = db.conn.execute
             for table in ("players", "entries", "versions", "partners", "recovery"):
                 sql(f"DELETE FROM {table} WHERE uid=?", (uid,))
+            from .social import clean
+            clean(db,uid)
             sql("DELETE FROM results WHERE uid=? OR rival=?", (uid, uid))
             sql("DELETE FROM matches WHERE user_id=? OR opponent_user=?", (uid, uid))
             sql("DELETE FROM sessions WHERE user_id=?", (uid,))

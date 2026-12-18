@@ -43,6 +43,7 @@ TREE = {
     "beam": ["Präzisionslinse", 95, "cell", "+2 Laserschaden"],
 }
 SKINS = {
+    "aurora": ["Polarlicht", "#69faff", 0],
     "mint": ["Minze", "#50f3bb", 35],
     "coral": ["Koralle", "#ff5265", 55],
     "pearl": ["Perlmutt", "#e7eeff", 100],
@@ -223,6 +224,12 @@ class Pilot:
     def target(self):
         return self._target
 
+    def installed(self, ability):
+        return ability in self.modules
+
+    def plasma(self):
+        self._ability = "plasma"
+
     def ready(self, ability):
         return ability in self.available
 
@@ -240,7 +247,13 @@ class Pilot:
         self._ability = "repair"
 
 
-COST = {"shoot": (7, 5), "shield": (18, 30), "boost": (13, 22), "repair": (21, 40)}
+COST = {
+    "plasma": (16, 9),
+    "shoot": (7, 5),
+    "shield": (18, 30),
+    "boost": (13, 22),
+    "repair": (21, 40),
+}
 
 
 class Body:
@@ -253,12 +266,24 @@ class Body:
         self.vx = self.vy = 0
         self.hp, self.speed = ROBOTS[self.model][2:4]
         self.hp += 15 * ("armor" in self.upgrades)
+        self.parts = design.get("parts", {})
+        self.mass = design.get("mass", 40)
+        self.power = design.get("power", 40)
+        self.capacity = design.get("capacity", 100)
+        self.hp += design.get("hull", 0)
+        self.mx = self.my = 0
         self.max_hp = self.hp
         self.speed *= 1.1 if "motor" in self.upgrades else 1
-        self.energy = 100
+        self.speed *= (self.power / self.mass) ** 0.5
+        self.energy = self.capacity
         self.shield = self.boost = self.respawn = 0
         self.cool = {}
         self.actions = {"shoot", "shield"} | ({"boost", "repair"} & self.upgrades)
+        if "weapon" in self.parts:
+            self.actions.remove("shoot")
+            self.actions.add("plasma")
+        if design.get("expert"):
+            self.actions.add("boost")
         self.program = Project(design["files"], seed, debug)
         self.pilot = Pilot()
         self.travel = self.damage = self.spent = self.collected = 0
@@ -415,6 +440,17 @@ class Battle:
         p.score, p.other_score = self.score[b.team], self.score[1 - b.team]
         p._clear = self.aim(b) is not None
         p._target = self.objective(b)
+        p.modules = tuple(sorted(b.actions))
+        p.mass, p.capacity = b.mass, b.capacity
+        p.radar = (
+            [
+                point(o.x + o.vx * 0.5, o.y + o.vy * 0.5)
+                for o in self.bots
+                if o.team != b.team and o.hp > 0
+            ]
+            if "head" in b.parts
+            else []
+        )
         p.available = tuple(
             a
             for a in sorted(b.actions)
@@ -435,7 +471,15 @@ class Battle:
             b.vx, b.vy = -b.vy * sin(p._turn), b.vx * sin(p._turn)
         step = b.speed * DT * (1.75 if b.boost else 1)
         ox, oy = b.x, b.y
-        x, y = ox + b.vx * step, oy + b.vy * step
+        response = min(1, 0.68 * b.power / b.mass)
+        b.mx += (b.vx - b.mx) * response
+        b.my += (b.vy - b.my) * response
+        drain = hypot(b.mx, b.my) * 0.35 * (b.power / 40) ** 2
+        if drain > b.energy:
+            step = 0
+        else:
+            b.energy -= drain
+        x, y = ox + b.mx * step, oy + b.my * step
         for wx, wy in self.walls:
             if hypot(x - wx, y - wy) < 0.98:
                 vx, vy = unit(x - wx, y - wy)
@@ -448,11 +492,11 @@ class Battle:
         if a not in b.pilot.available:
             return
         cost, cool = COST[a]
-        if a == "shoot":
+        if a in ("shoot", "plasma"):
             target = self.aim(b, b.pilot._aim)
             if not target:
                 return
-            amount = 10 + 2 * ("beam" in b.upgrades)
+            amount = (22 if a == "plasma" else 10) + 2 * ("beam" in b.upgrades)
             if isinstance(target, Body):
                 damage[target.id].append((amount, b))
             else:
@@ -571,7 +615,8 @@ class Battle:
             if self.overtime_reset:
                 for b in self.bots:
                     b.hp = b.max_hp
-                    b.energy = 100
+                    b.energy = b.capacity
+                    b.mx = b.my = 0
                     b.cool.clear()
                     b.x, b.y = b.start
                     b.shield = b.boost = b.vx = b.vy = 0
@@ -586,7 +631,7 @@ class Battle:
                 ):
                     b.hp = b.max_hp
                     b.x, b.y = b.start
-                    b.vx = b.vy = b.respawn = 0
+                    b.mx = b.my = b.vx = b.vy = b.respawn = 0
                 if b.hp > 0:
                     active.append(b)
                     self.decide(b)
@@ -619,8 +664,10 @@ class Battle:
                 ):
                     b.hp -= 5 if self.mode == "survival" else 1
                 if distance(b, point(*self.charge)) < 1:
-                    b.energy = min(100, b.energy + 6)
-                b.energy = min(100, b.energy + (1.5 if "cell" in b.upgrades else 1))
+                    b.energy = min(b.capacity, b.energy + 6)
+                b.energy = min(
+                    b.capacity, b.energy + (1.5 if "cell" in b.upgrades else 1)
+                )
                 b.shield = max(0, b.shield - 1)
                 b.boost = max(0, b.boost - 1)
                 if b.hp <= 0 and self.mode in ("base", "crystals", "zone", "race"):

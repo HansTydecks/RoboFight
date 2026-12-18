@@ -37,6 +37,86 @@ def challenge(n):
     )
 
 
+# slot, label, price, mass delta, power delta, hull delta, capacity delta
+PARTS = {
+    "scout": ["head", "Radar", 35, 2, 0, 0, 0],
+    "shell": ["body", "Schwerlast", 50, 22, 0, 28, 0],
+    "sport": ["body", "Leichtbau", 40, -8, 0, -12, 0],
+    "tracks": ["drive", "Ketten", 55, 10, 5, 12, 0],
+    "jet": ["drive", "Turbine", 65, 4, 26, 0, 0],
+    "cannon": ["weapon", "Plasma", 70, 12, 0, 0, 0],
+    "battery": ["battery", "Langstrecke", 45, 7, 0, 0, 60],
+    "amber": ["eyes", "Bernstein", 24, 0, 0, 0, 0],
+    "violet": ["trail", "Kometenschweif", 40, 0, 0, 0, 0],
+    "dance": ["gesture", "Siegestanz", 60, 0, 0, 0, 0],
+}
+QUESTS = {
+    "fight": ["Starte drei Kämpfe", 3, 16],
+    "hurt": ["Verursache 100 Schaden", 100, 14],
+    "try": ["Teste zwei neue Programme", 2, 20],
+    "win": ["Gewinne ein Duell", 1, 16],
+    "walk": ["Fahre 40 Meter in der Arena", 40, 14],
+    "story": ["Erreiche eine Station", 1, 22],
+    "power": ["Verbrauche 60 Energie", 60, 12],
+    "swap": ["Teste zwei Spielmodi", 2, 22],
+    "again": ["Gewinne zweimal", 2, 25],
+    "safe": ["Beende einen Kampf mit 60 Struktur", 1, 18],
+}
+
+
+def quests(s):
+    # Rotate two optional goals, keeping core experiments available every day.
+    optional = ["power", "safe", "again", "swap", "walk"]
+    skip = {optional[(today().toordinal() + n) % len(optional)] for n in (0, 1)}
+    if s["world"].get("complete"):
+        skip.add("story")
+    return {k: v for k, v in QUESTS.items() if k not in skip}
+
+
+CALENDAR = [8, 12, 15, 20, 25, 30, 50]
+
+
+def upgrade(s):
+    if s.get("schema") == 3:
+        return
+    s.update(
+        schema=3,
+        trophies=0,
+        best=0,
+        days=0,
+        parts={},
+        passedIntro=bool(
+            s["world"]["stage"] or s["qualified"] or s["xp"] or s["drafts"]
+        ),
+        legacy=bool(s["xp"] or s["drafts"] or s["qualified"]),
+    )
+
+
+def login_bonus(s):
+    reset_calendar(s)
+    if s["daily"].get("login"):
+        return 0
+    amount = CALENDAR[s["days"] % 7]
+    s["days"] += 1
+    s["daily"]["login"] = amount
+    s["bolts"] += amount
+    return amount
+
+
+def hardware(s, model):
+    parts = s["parts"].get(model, {})
+    mass, power, hull, capacity = [
+        sum(PARTS[x][i] for x in parts.values()) for i in range(3, 7)
+    ]
+    return dict(
+        parts=parts.copy(),
+        mass=40 + mass,
+        power=40 + power,
+        hull=hull,
+        capacity=100 + capacity,
+    )
+
+
 def fresh():
     return dict(
         rev=0,
@@ -71,7 +151,19 @@ def check(condition, message):
 
 def equip(s, model, item):
     check(model in s["owned"], "Dieser Roboter fehlt noch.")
-    if item in ROBOTS:
+    upgrade(s)
+    if item in PARTS:
+        slot, title, price, *_ = PARTS[item]
+        cost = 0 if item in s["items"] else price
+        check(s["bolts"] >= cost, "Dir fehlen noch Schrauben.")
+        if item not in s["items"]:
+            s["items"].append(item)
+        slots = s["parts"].setdefault(model, {})
+        if slots.get(slot) == item:
+            del slots[slot]
+        else:
+            slots[slot] = item
+    elif item in ROBOTS:
         check(item not in s["owned"], "Bereits freigeschaltet.")
         cost = ROBOTS[item][-1]
         s["owned"][item] = []
@@ -87,6 +179,7 @@ def equip(s, model, item):
         check(item in SKINS or item in HATS, "Unbekanntes Zubehör.")
         cost = 0
         if item not in s["items"]:
+            check(item != "aurora", "Erreiche das Solardach.")
             check(item != "sun", "Erreiche 200 Saison-XP.")
             cost = (SKINS.get(item) or HATS[item])[-1]
             s["items"].append(item)
@@ -98,10 +191,15 @@ def equip(s, model, item):
 
 
 def build(s, model, files, kit=None):
+    upgrade(s)
+    custom = kit is None
     if kit is None:
         check(model in s["owned"], "Schalte diesen Bot zuerst frei.")
         kit = s["owned"][model]
     bot = spec(model, upgrades=kit, **s["equipped"].get(model, {}))
+    if custom:
+        bot.update(hardware(s, model))
+        bot["expert"] = any(n >= 2 for n in s["concepts"].values())
     bot["files"] = files
     return bot
 
@@ -149,8 +247,11 @@ def reward(
         coins += amount
         messages.append(label)
 
-    if not day["runs"]:
-        add("Heute dabei", 10, 8)
+    upgrade(s)
+    if stats and success:
+        day["battles"] = day.get("battles", 0) + 1
+        if day["battles"] <= 3:
+            add("Tagesstart", 10, 0)
     day["runs"] += 1
     if new:
         s["experiments"] = (s["experiments"] + [key])[-500:]
@@ -201,7 +302,7 @@ def reward(
             previous = records.get(metric, 0)
             if value > previous:
                 records[metric] = value
-                if previous and new:
+                if previous and new and day["unique"] <= 12:
                     add(f"{metric} · {previous} → {value}", 12, 6)
     if won:
         if mode not in s["modes"]:
@@ -255,6 +356,30 @@ def reward(
             s["concepts"][concept] = max(
                 0, min(4, s["concepts"].get(concept, 0) + delta)
             )
+    if success and (s["xp"] + xp >= 100 or s.get("legacy")):
+        modes = day.setdefault("modes", [])
+        if stats and mode not in modes:
+            modes.append(mode)
+        stats = stats or {}
+        values = dict(
+            fight=int(bool(stats)),
+            hurt=stats.get("damage", 0),
+            try_=int(new),
+            win=int(won and mode == "duel"),
+            walk=int(stats.get("travel", 0)),
+            story=int(arrival),
+            power=int(stats.get("spent", 0)),
+            swap=len(modes),
+            again=int(won),
+            safe=int(stats.get("hp", 0) >= 60),
+        )
+        values["try"] = values.pop("try_")
+        progress = day.setdefault("progress", {})
+        for k, (title, target, amount) in quests(s).items():
+            prev = progress.get(k, 0)
+            progress[k] = min(target, values[k] if k == "swap" else prev + values[k])
+            if prev < target <= progress[k]:
+                add(title, amount, amount)
     season = s["season"]
     if season["xp"] < 200 <= season["xp"] + xp:
         if "sun" not in s["items"]:

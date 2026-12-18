@@ -1,0 +1,304 @@
+nav:empty {
+  display: none;
+}
+header .wallet {
+  gap: 4px;
+}
+.hub {
+  margin: 16px auto 0;
+  max-width: 1060px;
+  text-align: center;
+  position: relative;
+}
+.paths,
+.launch {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  align-items: center;
+}
+.paths button,
+.rail button,
+.launch button {
+  font-weight: bold;
+  box-shadow:
+    0 4px #040e24,
+    inset 0 2px #ffffff20;
+  background: linear-gradient(#254570, #162b4c);
+  border: 1px solid #5080aa;
+}
+.paths .ico,
+.rail .ico {
+  color: var(--gold);
+}
+.paths button:last-child .ico,
+.east .ico {
+  color: var(--accent);
+}
+.hangar {
+  position: relative;
+  isolation: isolate;
+  border: 2px solid #406994;
+  border-radius: 28px;
+  overflow: hidden;
+  margin: 16px 0;
+  background: #162e54;
+  box-shadow: 0 18px 42px #02081780;
+}
+#hero {
+  height: clamp(345px, 54svh, 620px);
+  touch-action: pan-y;
+  cursor: grab;
+}
+#sample {
+  height: min(45svh, 350px);
+  margin: 14px auto;
+  border-radius: 18px;
+  overflow: hidden;
+}
+.hangar:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, transparent 31%, #06122d80 90%),
+    linear-gradient(#07173477, transparent 28%, transparent 73%, #020b22aa);
+  z-index: 1;
+}
+.place,
+.nameplate,
+.rail {
+  position: absolute;
+  z-index: 2;
+}
+.place,
+.nameplate {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 3px 4px #071124;
+}
+.place {
+  top: 12px;
+}
+.place h1 {
+  font-size: clamp(23px, 4vh, 42px);
+  line-height: 1.04;
+}
+.nameplate {
+  bottom: 12px;
+  border: 1px solid #4898b8;
+  border-radius: 20px;
+  padding: 5px 20px;
+  background: #071834ec;
+  font-weight: bold;
+}
+.rail {
+  display: grid;
+  gap: 14px;
+  left: 2%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.rail button {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 76px;
+}
+.rail .ico {
+  width: 26px;
+  height: 26px;
+}
+.east {
+  right: 2%;
+  left: auto;
+}
+.launch button {
+  min-height: 54px;
+}
+.launch .fight {
+  background: linear-gradient(#ffe97d, #ffb314 78%);
+  border: 2px solid #fff3a7;
+  box-shadow:
+    0 5px #b85b07,
+    0 9px 24px #ffae2035;
+  color: #321b10;
+  font: 32px race;
+  min-width: min(53vw, 285px);
+}
+.next {
+  margin: 16px auto 0;
+  color: #b9daef;
+}
+.step {
+  display: block;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.step.row {
+  display: flex;
+}
+.step progress {
+  width: 70%;
+  margin-right: 8px;
+}
+.step button {
+  font-size: 14px;
+}
+.firstRun .extra,
+.firstRun #tabs,
+.firstRun [data-a="debug"],
+.firstRun [data-a="tools"],
+.firstRun [data-a="template"] {
+  display: none;
+}
+.firstRun #editor,
+.firstRun .CodeMirror {
+  height: 165px;
+  min-height: 0;
+}
+#feedback:not(:empty) {
+  border-radius: 16px;
+  border: 1px solid #467796;
+  background: linear-gradient(130deg, #184467, #102445);
+  padding: 14px;
+  margin-top: 8px;
+}
+#feedback strong {
+  color: #ffdc67;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #feedback:not(:empty),
+  .launch .fight {
+    animation: appear 0.32s ease-out;
+  }
+  @keyframes appear {
+    from {
+      transform: translateY(8px) scale(0.96);
+      opacity: 0.2;
+    }
+  }
+}
+@media (max-width: 900px) {
+  header {
+    height: 60px;
+    padding: 0;
+    flex-wrap: nowrap;
+  }
+  header .logo {
+    font-size: 22px;
+  }
+  header .logo span {
+    display: none;
+  }
+  .wallet span:first-of-type {
+    display: none;
+  }
+  nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 12;
+    padding: 6px 6px max(9px, env(safe-area-inset-bottom));
+    background: #0b1c36f7;
+    border-top: 1px solid #315683;
+    margin: 0;
+  }
+  nav button {
+    min-width: 0;
+    font-size: 12px;
+    flex-direction: column;
+    padding: 6px 1px;
+    gap: 3px;
+  }
+  nav button .ico {
+    width: 22px;
+    height: 22px;
+  }
+  main {
+    padding-bottom: 86px;
+  }
+  .hub {
+    margin-top: 10px;
+  }
+  .paths {
+    gap: 5px;
+  }
+  .paths button {
+    padding: 6px 7px;
+    font-size: 14px;
+    gap: 4px;
+  }
+  .hangar {
+    margin: 12px auto;
+  }
+  #hero {
+    height: clamp(320px, calc(100svh - 345px), 540px);
+  }
+  .rail button {
+    padding: 7px 3px;
+    min-width: 50px;
+    font-size: 12px;
+  }
+  .rail .ico {
+    width: 21px;
+    height: 21px;
+  }
+  .place h1 {
+    font-size: 25px;
+  }
+  .launch .fight {
+    font-size: 26px;
+  }
+  .next {
+    font-size: 14px;
+  }
+  .firstRun .brief .badge {
+    display: none;
+  }
+  .firstRun .pad {
+    padding: 9px;
+  }
+  .firstRun .headline {
+    margin: 6px auto;
+  }
+  .firstRun .headline h1 {
+    font-size: 25px;
+  }
+  .firstRun #editor,
+  .firstRun #editor .CodeMirror {
+    height: 112px;
+  }
+  .firstRun #game {
+    aspect-ratio: 2;
+  }
+  .firstRun #help p {
+    font-size: 13px;
+  }
+  .firstRun #help .row {
+    gap: 4px;
+  }
+  .firstRun #help .chip {
+    font-size: 11px;
+    padding: 4px;
+  }
+  .firstRun #help {
+    padding: 8px;
+  }
+  .firstRun .brief p {
+    font-size: 14px;
+  }
+  .firstRun .runrow {
+    padding: 8px;
+  }
+  .firstRun #help p {
+    margin: 4px auto;
+  }
+  .firstRun .codebox:focus-within {
+    scroll-margin: 10px;
+  }
+}

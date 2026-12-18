@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from . import arena_live as a
 from . import game as g
 from . import journey as j
+from . import social
 from .program import validate_files
 from .worker_live import run
 
@@ -30,6 +31,7 @@ CREATE TABLE IF NOT EXISTS results(id INTEGER PRIMARY KEY, board TEXT, uid INTEG
 
 
 class Action(BaseModel):
+    target: int = 0
     rev: int
     action: str
     model: str = "bolt"
@@ -64,11 +66,13 @@ def alias(uid):
 
 
 def install(app, db, current_user, teacher, own_class):
-    db.conn.executescript(SCHEMA)
+    db.conn.executescript(SCHEMA + social.SCHEMA)
+    social.install(app, db, current_user, alias, g.today)
 
     def state(uid):
         row = db.one("SELECT data FROM players WHERE uid=?", (uid,))
         s = json.loads(row[0]) if row else g.fresh()
+        g.upgrade(s)
         g.reset_calendar(s)
         return s
 
@@ -100,9 +104,37 @@ def install(app, db, current_user, teacher, own_class):
 
     @app.get("/api/game")
     def game(user=Depends(current_user)):
+        uid = user["id"]
+        with db.lock, db.conn:
+            s = state(uid)
+            bonus = g.login_bonus(s)
+            credits = db.q(
+                "SELECT day,uid FROM defense_bonus WHERE peer=? AND paid=0", (uid,)
+            )
+            if credits:
+                earned = 5 * len(credits)
+                s["bolts"] += earned
+                s["daily"].setdefault("defenses", []).extend(
+                    row["uid"] for row in credits if row["day"] == str(g.today())
+                )
+                db.conn.execute("UPDATE defense_bonus SET paid=1 WHERE peer=?", (uid,))
+                db.conn.execute(
+                    "DELETE FROM defense_bonus WHERE paid=1 AND day<?",
+                    (str(g.today()),),
+                )
+                bonus += earned
+            if bonus:
+                s["rev"] += 1
+                db.conn.execute(
+                    "INSERT OR REPLACE INTO players VALUES(?,?)", (uid, json.dumps(s))
+                )
         return dict(
-            **view(state(user["id"]), user),
+            bonus=bonus,
+            **view(s, user),
             catalog=dict(
+                parts=g.PARTS,
+                quests=g.quests(s),
+                calendar=g.CALENDAR,
                 robots=a.ROBOTS,
                 modes=a.MODES,
                 tree=a.TREE,
@@ -203,7 +235,7 @@ def install(app, db, current_user, teacher, own_class):
         return key + ("-open" if league == "open" else "-code"), task
 
     def entries(board, user):
-        query = "SELECT e.* FROM entries e JOIN users u ON e.uid=u.id WHERE board=?"
+        query = "SELECT e.* FROM entries e JOIN users u ON e.uid=u.id WHERE board=? AND e.design IS NOT NULL"
         args = [board]
         if board.startswith("class-"):
             query += " AND u.class_id=?"
@@ -253,6 +285,11 @@ def install(app, db, current_user, teacher, own_class):
             model in a.ROBOTS and mode in a.MODES and b.arena in range(3),
             "Ungültige Arena.",
         )
+        if op == "train":
+            g.check(
+                b.arena == 0 or s["legacy"] or s["best"] >= [0, 40, 100][b.arena],
+                "Diese Arena ist noch gesperrt.",
+            )
         if op in ("submit", "ranked", "weekly"):
             key, task = rules(user, b.scope, b.league, b.week)
             mode = task["mode"]
@@ -264,7 +301,10 @@ def install(app, db, current_user, teacher, own_class):
                 )
             if b.league != "open":
                 model = task["model"]
-        if op == "withdraw":
+        if op == "revoke":
+            key, task = rules(user, b.scope, b.league, b.week)
+            g.check(task.get("week", g.week()) == g.week(), "Archiv")
+        elif op == "withdraw":
             s["partner"] = None
         elif op == "equip":
             g.equip(s, model, b.item)
@@ -272,7 +312,11 @@ def install(app, db, current_user, teacher, own_class):
             rows = entries(key, user)
             mine = next((r for r in rows if r["uid"] == uid), None)
             g.check(mine, "Reiche zuerst deine Strategie ein.")
-            others = [r for r in rows if r["uid"] != uid]
+            others = [
+                r
+                for r in rows
+                if r["uid"] != uid and not social.blocked(db, uid, r["uid"])
+            ]
             g.check(
                 others, "Noch keine andere Einreichung. Deine Strategie ist startklar."
             )
@@ -297,6 +341,8 @@ def install(app, db, current_user, teacher, own_class):
                     "submit",
                     "weekly",
                     "partner",
+                    "share",
+                    "friendly",
                 ),
                 "Unbekannte Aktion.",
             )
@@ -352,20 +398,34 @@ def install(app, db, current_user, teacher, own_class):
                 result = run("travel", world=w, files=files, debug=b.debug)
                 s["world"] = result["world"]
                 out["travel"] = result
-                if result["arrived"]:
+                if result["arrived"] and not w.get("complete"):
                     label = j.STORY[stage][0]
+                    item = {1: "scout", 2: "aurora"}.get(stage)
+                    if item and item not in s["items"]:
+                        s["items"].append(item)
+                        out["found"] = "Radar" if item == "scout" else "Polarlicht"
                 out["reward"] = g.reward(
                     s,
                     "bolt",
                     "story",
                     files,
                     not result["error"],
-                    arrival=result["arrived"],
+                    arrival=result["arrived"] and not w.get("complete"),
                     collected=result["collected"],
                     helped=b.helped
                     or files["main.py"].strip() == j.STORY[stage][4].strip(),
                 )
-            if op in ("weekly", "submit", "boss", "train", "partner"):
+            if op in (
+                "weekly",
+                "submit",
+                "boss",
+                "train",
+                "partner",
+                "share",
+                "friendly",
+            ):
+                if op in ("share", "friendly"):
+                    mode = "duel"
                 if op == "partner":
                     mode = "boss"
                 if op == "boss":
@@ -378,7 +438,16 @@ def install(app, db, current_user, teacher, own_class):
                     task["upgrades"] if task and b.league != "open" else None,
                 )
 
-        if op in ("submit", "weekly", "ranked", "boss", "train", "partner"):
+        if op in (
+            "submit",
+            "weekly",
+            "ranked",
+            "boss",
+            "train",
+            "partner",
+            "share",
+            "friendly",
+        ):
             intro = op == "boss" and w["stage"] == 0
             rival = a.spec(
                 "nova",
@@ -388,6 +457,7 @@ def install(app, db, current_user, teacher, own_class):
                 else "Pixel",
             )
             if op == "train":
+                s["activeBot"] = model
                 name, chassis, code, _ = a.COACHES.get(b.coach, a.COACHES["pixel"])
                 rival = a.spec(chassis, code, name=name)
             if op == "boss" and w["stage"] in (4, 7):
@@ -396,7 +466,12 @@ def install(app, db, current_user, teacher, own_class):
                     a.GUARD if w["stage"] == 4 else a.ORBIT,
                     name=j.BOSSES[w["stage"]],
                 )
-            if mode == "boss" and b.partner:
+            if op == "friendly":
+                g.check(0 < b.target < 2**63, "Ungültiges Ziel.")
+                challenge = social.opponent(db, uid, b.target)
+                rival = json.loads(challenge)
+                rival["name"] = alias(b.target)
+            if op == "train" and mode == "boss" and b.partner:
                 peer = db.one(
                     "SELECT uid,design FROM partners WHERE uid<>? ORDER BY RANDOM() LIMIT 1",
                     (uid,),
@@ -426,7 +501,9 @@ def install(app, db, current_user, teacher, own_class):
             )
             r = match["rounds"][0]
             success = not any(rd["error"] for rd in match["rounds"])
-            if op == "partner":
+            if op == "share":
+                g.check(success, "Teste den Roboter vor der Freigabe.")
+            elif op == "partner":
                 g.check(success, "Teste deinen Code vor der Freigabe.")
                 label = "Titan-Raid · Teamversion"
             elif op == "submit":
@@ -437,8 +514,16 @@ def install(app, db, current_user, teacher, own_class):
             else:
                 out["match"] = match
                 won = match["winner"] == 0 and success
+                if intro and success:
+                    if not s["passedIntro"]:
+                        if "mint" not in s["items"]:
+                            s["items"].append("mint")
+                        s["equipped"].setdefault("bolt", {}).setdefault("skin", "mint")
+                    s["passedIntro"] = True
+                    s["drafts"].setdefault("bolt.duel", s["drafts"][b.project].copy())
                 if won and op == "boss":
                     label = j.BOSSES[w["stage"]] + " besiegt"
+
                     j.advance(w)
                 if op == "weekly" and success:
                     score = round(
@@ -476,6 +561,22 @@ def install(app, db, current_user, teacher, own_class):
             if key and rules(user, b.scope, b.league, b.week)[0] != key:
                 raise HTTPException(409, "Die Aufgabe hat gewechselt.")
             sql = db.conn.execute
+            if op == "revoke":
+                sql(
+                    "UPDATE entries SET version=NULL,design=NULL WHERE board=? AND uid=?",
+                    (key, uid),
+                )
+            if op == "share":
+                sql(
+                    "INSERT INTO pilots(uid,design,code) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET design=excluded.design",
+                    (uid, json.dumps(design), secrets.token_hex(5).upper()),
+                )
+            if op == "friendly":
+                g.check(
+                    social.opponent(db, uid, b.target) == challenge,
+                    "Die Freigabe hat sich geändert.",
+                )
+                social.record(db, uid, b.target, match, str(g.today()))
             if label:
                 vid = sql(
                     "INSERT INTO versions(uid,project,created,label,files) VALUES(?,?,?,?,?)",
@@ -507,6 +608,10 @@ def install(app, db, current_user, teacher, own_class):
                             409,
                             "Die Einreichung hat sich geändert. Starte die Serie neu.",
                         )
+                g.check(
+                    not social.blocked(db, uid, opponent["uid"]),
+                    "Diese Begegnung ist nicht mehr verfügbar.",
+                )
                 expected = 1 / (
                     1
                     + 10
@@ -517,16 +622,15 @@ def install(app, db, current_user, teacher, own_class):
                 )
                 value = 0.5 if match["winner"] is None else 1 - match["winner"]
                 change = round(32 * (value - expected))
-                for i, row in enumerate((mine, opponent)):
-                    sql(
-                        "UPDATE entries SET rating=rating+?,games=games+1,wins=wins+? WHERE board=? AND uid=?",
-                        (
-                            change if i == 0 else -change,
-                            int(match["winner"] == i),
-                            key,
-                            row["uid"],
-                        ),
-                    )
+                sql(
+                    "UPDATE entries SET rating=rating+?,games=games+1,wins=wins+? WHERE board=? AND uid=?",
+                    (change, int(match["winner"] == 0), key, uid),
+                )
+                if key.startswith("world-"):
+                    out["trophyChange"] = max(-s["trophies"], change)
+                    s["trophies"] = max(0, s["trophies"] + change)
+                    s["best"] = max(s["best"], s["trophies"])
+                social.record(db, uid, opponent["uid"], match, str(g.today()))
                 out["rating"] = change
                 sql(
                     "INSERT INTO results(board,uid,rival,created,summary) VALUES(?,?,?,?,?)",
@@ -548,6 +652,13 @@ def install(app, db, current_user, teacher, own_class):
                 )
             if op == "withdraw":
                 sql("DELETE FROM partners WHERE uid=?", (uid,))
+            if op in ("ranked", "friendly"):
+                peer = opponent["uid"] if op == "ranked" else b.target
+                day = str(g.today())
+                sql(
+                    "INSERT OR IGNORE INTO defense_bonus SELECT ?,?,?,0 WHERE (SELECT COUNT(*) FROM defense_bonus WHERE peer=? AND day=?)<3",
+                    (peer, uid, day, peer, day),
+                )
             s["rev"] += 1
             sql("INSERT OR REPLACE INTO players VALUES(?,?)", (uid, json.dumps(s)))
         return dict(**view(s, user), **out)
