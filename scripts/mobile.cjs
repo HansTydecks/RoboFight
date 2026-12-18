@@ -10,7 +10,7 @@ server.stderr.on("data", (d) => {
 });
 (async () => {
   const b = await chromium.launch({
-    channel: process.platform === "win32" ? "msedge" : undefined,
+    channel: process.platform === "win32" ? "msedge" : process.env.CI ? "chrome" : undefined,
     args: ["--enable-unsafe-swiftshader"],
   });
   try {

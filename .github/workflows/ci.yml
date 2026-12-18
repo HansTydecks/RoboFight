@@ -25,8 +25,8 @@ jobs:
       - run: node --input-type=module --check < web/js/stage.js
       - name: Play the tutorial and check responsive 3D views
         run: |
-          npm install --prefix "$RUNNER_TEMP/browser" playwright@1.56.1
-          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          google-chrome --version
+          npm install --prefix "$RUNNER_TEMP/browser" playwright@1.66.0
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" node scripts/mobile.cjs
       - run: python scripts/standalone.py RoboFight.pyz
       - run: python RoboFight.pyz --help
