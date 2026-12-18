@@ -10,7 +10,12 @@ server.stderr.on("data", (d) => {
 });
 (async () => {
   const b = await chromium.launch({
-    channel: process.platform === "win32" ? "msedge" : process.env.CI ? "chrome" : undefined,
+    channel:
+      process.platform === "win32"
+        ? "msedge"
+        : process.env.CI
+          ? "chrome"
+          : undefined,
     args: ["--enable-unsafe-swiftshader"],
   });
   try {
@@ -60,12 +65,20 @@ server.stderr.on("data", (d) => {
     await p.click("#auth button.primary");
     await p.waitForSelector("#game canvas");
     await shot("newintro");
+    await click("run");
+    await click("editRoute");
+    await click("run");
+    await click("editRoute");
+    assert.equal(
+      await p.locator(".CodeMirror-code .CodeMirror-line").count(),
+      2,
+    );
     for (let j = 0; j < 2; j++) {
       await click("insert:0");
       await click("run");
       await p.waitForSelector("#seek");
       if (j) await p.selectOption("#Tempo", "4");
-      await p.waitForSelector("#feedback button");
+      await p.waitForSelector(j ? '#feedback [data-a="nav:home"]' : '#feedback [data-a="nav:story"]');
       console.log(await p.innerText("#feedback"));
       await p.click("#feedback button");
     }
@@ -85,13 +98,13 @@ server.stderr.on("data", (d) => {
     await click("nav:home");
     await p.reload();
     await p.waitForSelector("#hero canvas");
-    await click("nav:account")
-    await click("nav:tutorial")
-    await click("insert:0")
-    await click("run")
-    await p.waitForSelector('[data-a="nav:tutorialFight"]')
-    await click("nav:home")
-    await p.waitForSelector("#hero canvas")
+    await click("nav:account");
+    await click("nav:tutorial");
+    await click("insert:0");
+    await click("run");
+    await p.waitForSelector('[data-a="nav:tutorialFight"]');
+    await click("nav:home");
+    await p.waitForSelector("#hero canvas");
     assert.deepEqual(errors, []);
   } finally {
     await b.close();

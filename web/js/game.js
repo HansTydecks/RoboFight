@@ -97,6 +97,7 @@ function sync(data) {
     "role",
     "classroom",
     "assignment",
+    "mapStart",
     "cells",
     "chips",
     "today",
@@ -617,7 +618,7 @@ function workshop(kind) {
   const practice = page === "tutorial" || page === "tutorialFight";
   const w = practice
       ? { stage: 0, pos: [0, 0, 0], pending: page === "tutorialFight" }
-      : P.world,
+      : { ...P.world, pos: G.mapStart ?? P.world.checkpoint },
     s = C.story[w.stage],
     pending = kind === "story" && w.pending;
   if (pending) kind = "boss";
@@ -945,7 +946,7 @@ function replay(data, index = 0) {
             ? r.stage === 0
               ? "Ich kann wieder fahren!"
               : "Station erreicht!"
-            : "Bolt wartet auf deinen nächsten Befehl."
+            : "Noch nicht am Ziel. Dein nächster Versuch beginnt wieder am Kartenstart."
           : (win
               ? "Gewonnen!"
               : data.match.winner === null
@@ -961,7 +962,7 @@ function replay(data, index = 0) {
  ${data.trophyChange != null ? `<strong>${i("trophy")} ${data.trophyChange >= 0 ? "+" : ""}${data.trophyChange} · ${P.trophies} Pokale</strong>` : ""}
  ${data.found ? `<strong>Gefunden · ${e(data.found)}</strong>` : ""}
  ${reward ? `<div class="row"><strong>+${reward.xp} XP · +${reward.bolts} ${i("nut")}</strong>${reward.messages.length > 1 ? `<details><summary>${e(reward.messages.at(-1))} · +${reward.messages.length - 1}</summary>${e(reward.messages.slice(0, -1).join(" · "))}</details>` : e(reward.messages.join(""))}</div>` : ""}
- ${page === "tutorial" && win ? btn("nav:tutorialFight", "Zum Übungsduell", "arena", "primary") : page === "tutorialFight" ? btn("nav:home", "Zurück zur Arena", "arena", "primary") : context?.kind === "boss" && project === "intro" && P.passedIntro ? btn("nav:home", "Zur Arena · Minze erhalten!", "arena", "primary") : !context && data.rating == null ? btn("nav:train", "Code verbessern", "code") + btn("nav:home", "Arena", "arena", "primary") : (data.travel && win) || (context?.kind === "boss" && win) ? btn("nav:story", P.world.pending ? "Zum Stationskampf" : "Weiter zur Welt", "flag", "primary") : data.travel ? btn("continue", "Ab hier neu schreiben", "code") : ""}
+ ${page === "tutorial" && win ? btn("nav:tutorialFight", "Zum Übungsduell", "arena", "primary") : page === "tutorialFight" ? btn("nav:home", "Zurück zur Arena", "arena", "primary") : context?.kind === "boss" && project === "intro" && P.passedIntro ? btn("nav:home", "Zur Arena · Minze erhalten!", "arena", "primary") : !context && data.rating == null ? btn("nav:train", "Code verbessern", "code") + btn("nav:home", "Arena", "arena", "primary") : (data.travel && win) || (context?.kind === "boss" && win) ? btn("nav:story", P.world.pending ? "Zum Stationskampf" : "Weiter zur Welt", "flag", "primary") : data.travel ? btn("editRoute", "Code bearbeiten", "code") : ""}
  ${data.rating != null ? btn("nav:league", "Zur Rangliste", "trophy") : ""}</div>`;
       if ((data.travel || context?.kind === "boss") && win && $("#help")) {
         $$(".runrow button").forEach((el) => (el.disabled = true));
@@ -1045,7 +1046,7 @@ function manual() {
   const world = context.kind === "story";
   modal(
     "Python-Handbuch",
-    `<div class="stack"><p>${world ? "Bolt beginnt dort, wo er zuletzt stehen geblieben ist. Osten ist rechts, Süden unten." : "Python ruft update(robot) achtmal pro Sekunde auf. Die Bewegung läuft weiter. Pro Schritt zählt der letzte Fähigkeitsbefehl."}</p>
+    `<div class="stack"><p>${world ? "Jeder Start führt dein ganzes Programm vom Anfang der aktuellen Karte aus. Bolt schaut wieder in die ursprüngliche Richtung. Osten ist rechts, Süden unten." : "Python ruft update(robot) achtmal pro Sekunde auf. Die Bewegung läuft weiter. Pro Schritt zählt der letzte Fähigkeitsbefehl."}</p>
  ${(world
    ? [
        ["robot.move(2)", "Fahre zwei Felder. Ohne Zahl ist es ein Feld."],
@@ -1055,7 +1056,7 @@ function manual() {
        ],
        [
          "robot.chip_ahead()",
-         "Liegt ein Chip vor dir? Fahre darüber für XP und Schrauben.",
+         "Liegt ein Chip vor dir? Beim ersten Einsammeln erhältst du XP und Schrauben.",
        ],
        [
          "robot.front_is_clear() · robot.at_goal()",
@@ -1309,15 +1310,11 @@ async function dispatch(a) {
       ed.indent(op === "indent" ? 1 : -1);
     if (op === "manual") manual();
     if (op === "file") switchFile(k);
-    if (op === "continue") {
-      switchFile("main.py");
-      ed.value =
-        files[current]
-          .split("\n")
-          .map((line) => "# " + line)
-          .join("\n") + "\n";
-      ed.cm?.execCommand("goDocEnd");
+    if (op === "editRoute") {
+      $("#feedback").replaceChildren();
+      if (current !== "main.py") switchFile("main.py");
       ed.focus();
+      $("#editor").scrollIntoView({ block: "center" });
     }
     if (op === "template") {
       helped = true;

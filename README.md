@@ -25,9 +25,9 @@ Die Paketversion verwendet `RoboFight.db` im persönlichen Ordner. Im Quellproje
 
 ## Die ersten zehn Minuten
 
-1. **Werkstatt** – Der gelbe Kern liegt drei Felder entfernt. Zwei Befehle sind schon da. Unter Hilfe eine Karte ergänzen oder die fehlende Python-Zeile schreiben. Dann „Code starten“ wählen.
+1. **Schrottplatz** – Der gelbe Kern liegt drei Felder entfernt. Zwei Befehle sind schon da. Unter Hilfe eine Karte ergänzen oder die fehlende Python-Zeile schreiben. Dann „Code starten“ wählen.
 2. **Funkmaus** – In der Funktion `update(robot)` trifft der Roboter selbst die Entscheidung. Was soll er tun, wenn `robot.enemy_ahead()` wahr ist? Ersetze `pass` durch einen eingerückten Befehl und beobachte den Kampf.
-3. **Schrottplatz** – Orientiere dich an der Richtung über dem Roboter. Steht er falsch, bleibt er genau dort. „Ab hier neu schreiben“ kommentiert den bisherigen Code aus. Ein Neustart des Programms führt alle aktiven Zeilen vom aktuellen Feld aus aus.
+3. **Alte Presse** – Jeder Versuch beginnt am Start der aktuellen Karte mit der ursprünglichen Blickrichtung. Bolt bleibt bei einem Fehler stehen, bis du das Programm erneut startest. Ergänze deinen bisherigen Code. Chips liegen bei jedem Versuch an denselben Stellen und bringen nur einmal Punkte.
 4. **Freies Training** – Vergleiche Pixel, Bunker und Orbit. Ändere nur eine Entscheidung und vergleiche deine persönlichen Werte unter Erfolge. Die Programmierprüfung ist erst für die Ranglisten erforderlich.
 
 ## Programmieren

@@ -97,7 +97,8 @@ def install(app, db, current_user, teacher, own_class):
             classroom=dict(cls) if cls else None,
             assignment=assignment(cid),
             cells=sorted(j.layout(w["stage"])),
-            chips=[p for p in j.pickups(w["stage"]) if p not in w["taken"]],
+            mapStart=j.map_start(w),
+            chips=j.map_chips(w),
             today=str(g.today()),
             weeks=[g.challenge(i) for i in range(g.week(), -1, -1)],
         )

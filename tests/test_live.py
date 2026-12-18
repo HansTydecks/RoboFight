@@ -41,7 +41,11 @@ def test_world():
 
     assert move("robot.move(2)\n1/0")["error"]["at"] == ["main.py", 2]
     assert w["pos"] == [2, 0, 0]
-    assert move("robot.move()")["arrived"]
+    retry = move("robot.move()")
+    assert not retry["arrived"]
+    assert retry["frames"][0]["bots"][0][:3] == [0, 0, 0]
+    assert w["pos"] == [1, 0, 0] and w["steps"] == 1
+    assert move("robot.move(3)")["arrived"]
     for i in range(1, len(journey.STORY)):
         if w["pending"]:
             journey.advance(w)
@@ -206,7 +210,7 @@ def test_libraries_and_debug(client):
     assert result["player"]["libs"] == {"weg.py": files["weg.py"]}
     for code in ["import os", "while True:\n    pass", "robot.__class__"]:
         r = act(c, h, "travel", source=code)
-        assert r["travel"]["error"] and r["travel"]["world"]["pos"] == [2, 0, 0]
+        assert r["travel"]["error"] and r["travel"]["world"]["pos"] == [0, 0, 0]
 
 
 def test_ranked_class_and_open(client):
@@ -366,3 +370,29 @@ def test_practice_keeps_current_progress(client):
         == 0
     )
     assert c.get("/api/game", headers=h).json()["player"] == before
+
+
+def test_retry_from_saved_map_start(client):
+    c = client
+    h = auth(c, "Retry")
+    act(c, h, "travel", "robot.move(3)", project="world.0")
+    act(c, h, "boss", a.INTRO.replace("pass", "robot.shoot()"), project="intro")
+    code = "robot.move(2)\nrobot.turn_left()\nrobot.move(2)"
+    first = act(c, h, "travel", code, project="world.1")
+    assert first["travel"]["collected"] > 0
+    saved = c.get("/api/game", headers=h).json()
+    assert saved["mapStart"] == [3, 0, 0]
+    assert saved["player"]["world"]["pos"] == [5, -2, 3]
+    assert saved["player"]["drafts"]["world.1"]["main.py"] == code
+    retry = act(c, h, "travel", code, project="world.1", debug=True)
+    assert retry["travel"]["collected"] == 0
+    assert (
+        retry["travel"]["frames"][0]["chips"] == first["travel"]["frames"][0]["chips"]
+    )
+    assert retry["travel"]["frames"][0]["bots"][0][:3] == [3, 0, 0]
+    assert retry["player"]["world"]["pos"] == [5, -2, 3]
+    done = act(
+        c, h, "travel", code + "\nrobot.turn_right()\nrobot.move(3)", project="world.1"
+    )
+    assert done["travel"]["arrived"] and done["mapStart"] == [8, -2, 0]
+    assert done["player"]["world"]["stage"] == 2

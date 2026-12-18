@@ -1,4 +1,4 @@
-"""One persistent world. Each run starts a fresh program on the current tile."""
+"""One persistent world. Every attempt starts at the entrance to the current map."""
 
 from math import pi
 
@@ -172,7 +172,7 @@ def layout(stage):
 
 def pickups(stage):
     cells = layout(stage)
-    # Collect one chip at each bend. A return trip never respawns a chip.
+    # Place one chip at each bend. Rewards are tracked separately from visibility.
     return sorted(
         [x, y]
         for x, y in cells
@@ -187,14 +187,32 @@ class Halt(BaseException):
     pass
 
 
+def map_start(world):
+    stage = world["stage"]
+    if not stage:
+        return [0, 0, 0]
+    x, y = STORY[stage - 1][-2:]
+    checkpoint = world["checkpoint"]
+    # Older completed saves point at the final goal instead of its entrance.
+    direction = checkpoint[2] if checkpoint[:2] == [x, y] else 0
+    return [x, y, direction]
+
+
+def map_chips(world):
+    # A sensor must see the same chips on retries, even after a partial run.
+    stage = world["stage"]
+    earlier = pickups(stage - 1) if stage else []
+    return [p for p in pickups(stage) if p not in earlier or p not in world["taken"]]
+
+
 def travel(world, files, debug=False):
     stage = world["stage"]
     goal = STORY[stage][-2:]
     cells = layout(stage)
-    chips = [p for p in pickups(stage) if p not in world["taken"]]
-    left = chips[:]
-    x, y, d = world["pos"]
-    pos = [x, y, d]
+    left = map_chips(world)
+    previously_taken = len(world["taken"])
+    pos = map_start(world)
+    world["steps"] = 0
     program = Project(files, 0, debug)
     frames = []
     error = None
@@ -252,7 +270,8 @@ def travel(world, files, debug=False):
                 world["steps"] += 1
                 if pos[:2] in left:
                     left.remove(pos[:2])
-                    world["taken"].append(pos[:2])
+                    if pos[:2] not in world["taken"]:
+                        world["taken"].append(pos[:2])
                 frame()
                 if self.at_goal() and not world["pending"] and not world["complete"]:
                     arrived = True
@@ -282,7 +301,8 @@ def travel(world, files, debug=False):
         pass
     world["pos"] = pos
     if arrived:
-        world["checkpoint"] = pos[:]
+        if stage < len(STORY) - 1:
+            world["checkpoint"] = pos[:]
         world["pending"] = stage in BOSSES
         if not world["pending"]:
             advance(world)
@@ -299,7 +319,7 @@ def travel(world, files, debug=False):
         trace=program.trace,
         error=error,
         mode="story",
-        collected=len(chips) - len(left),
+        collected=len(world["taken"]) - previously_taken,
         goal=goal,
         cells=sorted(cells),
         stage=stage,
